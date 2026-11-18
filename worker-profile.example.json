@@ -1,12 +1,12 @@
 {
-  "worker": "mobile-dev-mac-1",
+  "worker": "10xeng-mac-1",
   "server": "https://YOUR-COORDINATOR",
   "skills_directory": "~/.agents/skills",
   "required_skills": [
     "xcodebuildmcp-cli"
   ],
   "max_active_sessions": 1,
-  "worker_token_file": "~/.config/mobile-dev/{worker}.token",
+  "worker_token_file": "~/.config/10XEng/{worker}.token",
   "render_admission": {
     "activity_file": null,
     "max_age_seconds": 10,

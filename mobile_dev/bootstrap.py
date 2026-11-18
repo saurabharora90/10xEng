@@ -112,7 +112,7 @@ def validate_profile(profile, root):
     except (TypeError, ValueError):
         raise RuntimeError("Invalid shared-Mac rendering admission") from None
     profile["server"] = git_access.validate_server(profile["server"])
-    credential = profile.setdefault("worker_token_file", "~/.config/mobile-dev/{worker}.token")
+    credential = profile.setdefault("worker_token_file", "~/.config/10XEng/{worker}.token")
     if not isinstance(credential, str):
         raise RuntimeError("Configure a worker credential file")
     profile["worker_token_file"] = str(
@@ -329,8 +329,8 @@ class Bootstrap:
             raise RuntimeError("Choose a dedicated, nonsymlink installation root")
         self.root, self.uv, self.source = root.resolve(), uv.resolve(), source.resolve()
         private_files.private_directory(self.root)
-        marker = self.root / ".mobile-dev-bootstrap"
-        if not marker.exists() or private_files.read_private(marker) != "mobile-dev-bootstrap-v1":
+        marker = self.root / ".10xeng-bootstrap"
+        if not marker.exists() or private_files.read_private(marker) != "10xeng-bootstrap-v1":
             raise RuntimeError("Use bootstrap-mac.sh to initialize a dedicated installation root")
         self.manifest = json.loads((source / "bootstrap-manifest.json").read_text())
         self.arch = platform.machine()
@@ -601,7 +601,7 @@ class Bootstrap:
         if not native.is_file():
             raise RuntimeError("Native simulator dependencies are missing; rerun --repair-tools")
         audio = self.release / "native/.build/audio-capture"
-        if not audio.is_file() or self.run([audio, "--version"]) != "mobile-dev-audio 1":
+        if not audio.is_file() or self.run([audio, "--version"]) != "10xeng-audio 1":
             raise RuntimeError("Native audio capture is missing; rerun --repair-tools")
         if (
             getattr(self, "complete_setup", False)
@@ -795,35 +795,7 @@ class Bootstrap:
             self.run(["xcrun", "metal", "--version"])
 
     def label(self):
-        # Retain this installation's existing label across project renames. Its
-        # paired log-retention agent uses the same label, preventing duplicates.
-        arguments = [
-            str(self.root / "current/.venv/bin/python"),
-            "-m",
-            "mobile_dev.installed_worker",
-            "--root",
-            str(self.root),
-        ]
-        labels = []
-        for path in (Path.home() / "Library/LaunchAgents").glob("*.plist"):
-            try:
-                if path.is_symlink() or path.stat().st_uid != os.getuid():
-                    continue
-                record = plistlib.loads(path.read_bytes())
-                if (
-                    isinstance(record, dict)
-                    and record.get("ProgramArguments") == arguments
-                    and record.get("Label") == path.stem
-                    and re.fullmatch(r"[A-Za-z0-9_.-]+", path.stem)
-                ):
-                    labels.append(path.stem)
-            except (OSError, ValueError, plistlib.InvalidFileException):
-                continue
-        if len(labels) > 1:
-            raise RuntimeError(
-                "Multiple LaunchAgents belong to this installation; stop and repair them"
-            )
-        return labels[0] if labels else "dev.tenxeng.10xEng." + self.profile["worker"]
+        return "dev.tenxeng.10xEng." + self.profile["worker"]
 
     def service(self):
         return f"gui/{os.getuid()}/{self.label()}"
@@ -1277,10 +1249,9 @@ class Bootstrap:
                     json.dumps({"release": previous.name}),
                     replace=True,
                 )
-            if complete_setup:
-                private_files.save_private(
-                    self.root / "profile.json", json.dumps(profile), replace=True
-                )
+            private_files.save_private(
+                self.root / "profile.json", json.dumps(profile), replace=True
+            )
             if complete_setup and not no_start:
                 # Admission is the final effect. An uncertain response must never trigger a
                 # release rollback beneath work that may already have been assigned.

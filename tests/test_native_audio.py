@@ -230,7 +230,7 @@ def assert_tone(process, expected, excluded, *, newer_than=0):
 
 
 def test_invalid_assignment_never_starts_capture(native):
-    assert command(HELPER, "--version") == "mobile-dev-audio 1"
+    assert command(HELPER, "--version") == "10xeng-audio 1"
     for device in ("not-a-uuid", "00000000-0000-0000-0000-000000000000"):
         result = subprocess.run(
             [str(HELPER), "--simulator", device],

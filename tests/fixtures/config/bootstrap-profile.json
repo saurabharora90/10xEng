@@ -1,5 +1,5 @@
 {
-  "worker": "mobile-dev-mac-1",
+  "worker": "10xeng-mac-1",
   "server": "https://YOUR-COORDINATOR",
   "render_admission": {
     "activity_file": null,
@@ -28,5 +28,5 @@
   "cache_ttl_days": 14,
   "state_max_gib": 100,
   "min_free_gib": 10,
-  "worker_token_file": "~/.config/mobile-dev/{worker}.token"
+  "worker_token_file": "~/.config/10XEng/{worker}.token"
 }

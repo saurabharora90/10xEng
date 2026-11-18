@@ -4,7 +4,7 @@ import CoreAudio
 import Darwin
 import Foundation
 
-let version = "mobile-dev-audio 1"
+let version = "10xeng-audio 1"
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))

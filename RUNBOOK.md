@@ -71,8 +71,8 @@ call. The Stop checker remains enabled.
 2. Inspect and stop the original installation:
 
    ```bash
-   fleet_root="$HOME/10XEng" # Use the installed root; older workers use ~/mobile-dev.
-   test -f "$fleet_root/.mobile-dev-bootstrap"
+   fleet_root="$HOME/10XEng"
+   test -f "$fleet_root/.10xeng-bootstrap"
    "$fleet_root/current/bootstrap-mac.sh" --root "$fleet_root" status
    "$fleet_root/current/bootstrap-mac.sh" --root "$fleet_root" stop
    ```

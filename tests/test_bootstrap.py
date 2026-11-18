@@ -66,36 +66,6 @@ def tar_bytes(files):
     return stream.getvalue()
 
 
-def test_existing_installation_retains_its_launchagent_label(tmp_path, monkeypatch):
-    monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    instance = object.__new__(bootstrap.Bootstrap)
-    instance.root = tmp_path / "managed"
-    instance.profile = {"worker": "mac-test"}
-    assert instance.label() == "dev.tenxeng.10xEng.mac-test"
-    agents = tmp_path / "Library/LaunchAgents"
-    agents.mkdir(parents=True)
-    label = "org.previous-project.mac-test"
-    record = {
-        "Label": label,
-        "ProgramArguments": [
-            str(instance.root / "current/.venv/bin/python"),
-            "-m",
-            "mobile_dev.installed_worker",
-            "--root",
-            str(instance.root),
-        ],
-    }
-    (agents / (label + ".plist")).write_bytes(plistlib.dumps(record))
-    assert instance.label() == label
-    (agents / "unrelated.plist").write_bytes(plistlib.dumps(["unrelated"]))
-    (agents / "broken.plist").write_text("broken")
-    assert instance.label() == label
-    other = "org.duplicate.mac-test"
-    (agents / (other + ".plist")).write_bytes(plistlib.dumps(record | {"Label": other}))
-    with pytest.raises(RuntimeError, match="Multiple LaunchAgents"):
-        instance.label()
-
-
 def test_invalid_profiles_and_ambient_credentials_are_rejected(tmp_path, monkeypatch):
     root = tmp_path / "install"
     path = profile_file(tmp_path, root)
@@ -135,7 +105,7 @@ def test_invalid_profiles_and_ambient_credentials_are_rejected(tmp_path, monkeyp
 def installer(tmp_path, monkeypatch):
     root, bundle, home = tmp_path / "install", tmp_path / "bundle", tmp_path / "home"
     root.mkdir(mode=0o700)
-    private_files.save_private(root / ".mobile-dev-bootstrap", "mobile-dev-bootstrap-v1")
+    private_files.save_private(root / ".10xeng-bootstrap", "10xeng-bootstrap-v1")
     bundle.mkdir()
     home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: home)
@@ -330,7 +300,7 @@ def installer(tmp_path, monkeypatch):
             binary.touch()
             (binary.parent / "permission-check.dylib").touch()
         elif name == "audio-capture" and argv[1:] == ["--version"]:
-            stdout = "mobile-dev-audio 1"
+            stdout = "10xeng-audio 1"
         elif name == "uv":
             release = Path(argv[argv.index("--project") + 1])
             (release / ".venv/bin").mkdir(parents=True, exist_ok=True)
@@ -453,6 +423,39 @@ def test_device_bootstrap_preserves_sessions_and_leaves_global_login_unchanged(i
         retained / "metadata.json"
     ).read_text() == '{"simulator":"preserved","claude":"preserved"}'
     assert instance.worker_status()["draining"]
+
+
+def test_explicit_install_saves_media_configuration_for_subsequent_setup(installer, monkeypatch):
+    instance, profile, _state, _bundle, _client = installer
+    media = instance.root / "test-media"
+    media.mkdir()
+    (media / "approved.mp4").write_bytes(b"approved fixture placeholder")
+    profile["repository_environment"]["TEST_MEDIA_DIR"] = str(media)
+    instance.install(profile)
+    saved = instance.root / "profile.json"
+    assert saved.stat().st_mode & 0o777 == 0o600
+    # The HTTP compatibility check is independent of the saved-profile round trip.
+    monkeypatch.setattr(bootstrap.setup_protocol, "check", lambda client: None)
+    next_profile = instance.pairing_profile()
+    assert next_profile["repository_environment"] == profile["repository_environment"]
+    instance.install(next_profile)
+    assert instance.env["TEST_MEDIA_DIR"] == str(media)
+    assert json.loads(saved.read_text())["repository_environment"]["TEST_MEDIA_DIR"] == str(media)
+
+
+def test_failed_install_preserves_saved_repository_configuration(installer):
+    instance, profile, state, bundle, _client = installer
+    profile["repository_environment"]["TEST_MEDIA_DIR"] = str(instance.root / "test-media")
+    instance.install(profile)
+    saved = instance.root / "profile.json"
+    before = saved.read_bytes()
+    changed = json.loads(before)
+    changed["repository_environment"]["TEST_MEDIA_DIR"] = str(instance.root / "replacement-media")
+    (bundle / "mobile_dev/worker.py").write_text("broken candidate")
+    state["fail_npm"] = True
+    with pytest.raises(RuntimeError, match="simulated package failure"):
+        instance.install(changed)
+    assert saved.read_bytes() == before
 
 
 def test_missing_audio_helper_requires_repair_without_losing_state(installer):
@@ -704,7 +707,7 @@ def test_fresh_shell_entry_accepts_a_preinstalled_external_device_credential(tmp
     external = tmp_path / "private-keys"
     external.mkdir(mode=0o700)
     key = external / "worker.token"
-    private_files.save_private(key, device_test_support.token("mobile-dev-mac-1"))
+    private_files.save_private(key, device_test_support.token("10xeng-mac-1"))
     original = key.read_bytes()
     example = json.loads(
         (bootstrap.SOURCE / "tests/fixtures/config/bootstrap-profile.json").read_text()
@@ -715,7 +718,7 @@ def test_fresh_shell_entry_accepts_a_preinstalled_external_device_credential(tmp
     assert bootstrap.load_profile(config, root)["worker_token_file"] == str(key)
     config.write_text(json.dumps(example))
     default = bootstrap.load_profile(config, root)["worker_token_file"]
-    assert default == str(Path.home() / ".config/mobile-dev/mobile-dev-mac-1.token")
+    assert default == str(Path.home() / ".config/10XEng/10xeng-mac-1.token")
     assert not Path(default).is_relative_to(root)
     config.write_text(json.dumps(example | {"worker_token_file": str(key)}))
     tools = tmp_path / "test-tools"
@@ -739,7 +742,7 @@ def test_fresh_shell_entry_accepts_a_preinstalled_external_device_credential(tmp
     )
     # Stop at the first download, after actual shell ownership/empty-root checks.
     assert result.returncode == 43, result.stderr
-    assert (root / ".mobile-dev-bootstrap").read_text().strip() == "mobile-dev-bootstrap-v1"
+    assert (root / ".10xeng-bootstrap").read_text().strip() == "10xeng-bootstrap-v1"
     assert key.read_bytes() == original
     assert not (root / "credentials/mobile-dev-worker-key.json").exists()
 

@@ -193,7 +193,7 @@ Deploy the coordinator before distributing bundles that use its setup API.
    uv run python -m mobile_dev.bootstrap package \
      --repository-config /absolute/private/repository-config.json \
      --defaults /absolute/private/bootstrap-defaults.json \
-     --output /private/tmp/mobile-dev-bootstrap.tar.gz
+     --output /private/tmp/10XEng-bootstrap.tar.gz
    ```
 
    Transfer through your approved administration channel, verify the printed SHA-256 and extract
@@ -221,14 +221,13 @@ Deploy the coordinator before distributing bundles that use its setup API.
    the worker **Ready** and enables tasks. A failure leaves it paused and reports the failing
    step; rerun the same command after resolving the error.
 
-New workers install under `~/10XEng`; existing `~/mobile-dev` installations are reused.
-The Python module, `MOBILE_DEV_*` configuration keys and worker protocol retain their existing names
-for deployment compatibility.
-
-Keep the worker's Mac user logged in so its managed service can run, including after a reboot.
-New installations use `dev.tenxeng.10xEng.*` native identifiers. Existing installations retain their
-owned worker and log-retention LaunchAgent labels across upgrades, so an update does not install
-a second service. Native capture permissions may need approval again after an identifier change.
+Workers install under `~/10XEng` and use `dev.tenxeng.10xEng.*` native and service identifiers.
+`profile.json` in that installation is the saved configuration for subsequent installs. Every
+successful install saves its complete profile there, including repository setup and environment
+settings. Keep approved media outside the checkout and configure its path explicitly in
+`repository_environment`, for example `TEST_MEDIA_DIR: "{root}/test-media"` when the target
+repository documents that setting. Verify that directory is populated before running app tests.
+Keep the worker’s Mac user logged in so its managed service can run, including after a reboot.
 
 Bundled `build-and-audit` and `xcodebuildmcp-cli` skills are updated on every install;
 additional `required_skills` must exist in the user's configured skills library.

@@ -3,9 +3,6 @@ set -euo pipefail
 umask 077
 bootstrap_source="$(cd "$(dirname "$0")" && pwd -P)"
 bootstrap_root="$HOME/10XEng"
-if [[ ! -e "$bootstrap_root" && -f "$HOME/mobile-dev/.mobile-dev-bootstrap" ]]; then
-  bootstrap_root="$HOME/mobile-dev"
-fi
 bootstrap_args=()
 bootstrap_repair=0
 while (( $# )); do
@@ -33,12 +30,12 @@ while [[ "$bootstrap_parent" != / ]]; do
   [[ ! -e "$bootstrap_parent/.git" ]] || { echo 'Install outside source checkouts.' >&2; exit 1; }
   bootstrap_parent="$(dirname "$bootstrap_parent")"
 done
-if [[ ! -f "$bootstrap_root/.mobile-dev-bootstrap" ]]; then
+if [[ ! -f "$bootstrap_root/.10xeng-bootstrap" ]]; then
   [[ -z "$(ls -A "$bootstrap_root")" ]] || { echo 'Existing directory is not managed by this bootstrap. Choose an empty directory.' >&2; exit 1; }
   chmod 700 "$bootstrap_root"
-  printf '%s\n' mobile-dev-bootstrap-v1 > "$bootstrap_root/.mobile-dev-bootstrap"
+  printf '%s\n' 10xeng-bootstrap-v1 > "$bootstrap_root/.10xeng-bootstrap"
 fi
-[[ "$(cat "$bootstrap_root/.mobile-dev-bootstrap")" == mobile-dev-bootstrap-v1 ]] || { echo 'Unrecognized installation marker.' >&2; exit 1; }
+[[ "$(cat "$bootstrap_root/.10xeng-bootstrap")" == 10xeng-bootstrap-v1 ]] || { echo 'Unrecognized installation marker.' >&2; exit 1; }
 [[ "$(stat -f %Lp "$bootstrap_root")" == 700 ]] || { echo 'Installation root must be mode 0700.' >&2; exit 1; }
 bootstrap_arch="$(uname -m)"
 if [[ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null || true)" == 1 ]]; then bootstrap_arch=arm64; fi
