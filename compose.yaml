@@ -1,0 +1,51 @@
+services:
+  service:
+    build: .
+    platform: linux/amd64
+    ports:
+    - 127.0.0.1:8765:8765
+    env_file: .env
+    environment:
+      MOBILE_DEV_DATABASE_URL: postgresql://mobile_dev:local-mobile-dev@postgres:5432/mobile_dev
+      PUBSUB_EMULATOR_HOST: ${PUBSUB_EMULATOR_HOST:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    healthcheck:
+      test:
+      - CMD
+      - uv
+      - run
+      - --no-sync
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health')
+      interval: 10s
+      timeout: 5s
+      retries: 3
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: mobile_dev
+      POSTGRES_PASSWORD: local-mobile-dev
+      POSTGRES_DB: mobile_dev
+    ports:
+    - 127.0.0.1::5432
+    volumes:
+    - database-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U mobile_dev -d mobile_dev
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  database-data: null

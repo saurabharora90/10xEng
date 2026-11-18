@@ -1,0 +1,32 @@
+{
+  "worker": "mobile-dev-mac-1",
+  "server": "https://YOUR-COORDINATOR",
+  "render_admission": {
+    "activity_file": null,
+    "max_age_seconds": 10,
+    "min_available_memory_gib": 4
+  },
+  "developer_dir": "{root}/Applications/Xcode.app/Contents/Developer",
+  "xcode_version": "27.1",
+  "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-27-1",
+  "simulator_version": "27.1",
+  "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
+  "skills_directory": "~/.agents/skills",
+  "required_skills": [
+    "xcodebuildmcp-cli"
+  ],
+  "build_and_audit_skill": "~/.agents/skills/build-and-audit/SKILL.md",
+  "max_active_sessions": 1,
+  "repository_setup": [
+    "mobile-app/scripts/fetch_framework.sh",
+    "mobile-app/libs/ExampleFramework/.framework.version"
+  ],
+  "repository_environment": {
+    "EXAMPLE_FRAMEWORK_CACHE_DIR": "~/Library/Caches/example-framework"
+  },
+  "cache_max_gib": 20,
+  "cache_ttl_days": 14,
+  "state_max_gib": 100,
+  "min_free_gib": 10,
+  "worker_token_file": "~/.config/mobile-dev/{worker}.token"
+}

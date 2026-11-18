@@ -1,0 +1,38 @@
+[project]
+name = "10xeng"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "anyio>=4,<5",
+    "fastapi>=0.115,<1",
+    "pydantic>=2,<3",
+    "uvicorn>=0.34,<1",
+    "httpx>=0.28,<1",
+    "websockets>=15,<16",
+    "psycopg[binary]>=3.2,<4",
+    "pyyaml>=6,<7",
+    "google-auth[requests]>=2.40,<3",
+    "cachecontrol>=0.14,<1",
+    "google-cloud-pubsub>=2.43,<3",
+    "psutil>=5.9,<8",
+    "google-cloud-storage>=3,<4",
+    "slack-sdk==3.47.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff==0.15.22", "pyright==1.1.408", "PyJWT[crypto]>=2.10,<3"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["I", "B"]
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.pyright]
+include = ["mobile_dev"]
+typeCheckingMode = "basic"

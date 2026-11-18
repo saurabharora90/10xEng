@@ -1,0 +1,15 @@
+# Optional Slack replies in the coordinator process.
+services:
+  service:
+    environment:
+      MOBILE_DEV_PUBLIC_URL: ${MOBILE_DEV_PUBLIC_URL:?Set the authenticated HTTPS dashboard URL}
+      MOBILE_DEV_SLACK_TEAM_ID: ${MOBILE_DEV_SLACK_TEAM_ID:?Set the approved workspace}
+      MOBILE_DEV_SLACK_APP_ID: ${MOBILE_DEV_SLACK_APP_ID:?Set the installed app ID}
+      MOBILE_DEV_SLACK_BOT_USER_ID: ${MOBILE_DEV_SLACK_BOT_USER_ID:?Set the bot user ID}
+      MOBILE_DEV_SLACK_BOT_TOKEN_PATH: /run/secrets/slack_bot_token
+    secrets:
+      - slack_bot_token
+
+secrets:
+  slack_bot_token:
+    file: ${MOBILE_DEV_SLACK_BOT_TOKEN_FILE:?Set the external bot token file path}

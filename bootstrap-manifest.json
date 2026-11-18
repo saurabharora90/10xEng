@@ -1,0 +1,54 @@
+{
+  "homebrew_installer": {
+    "url": "https://raw.githubusercontent.com/Homebrew/install/959bdd728192d78c47287c177796c3d86d111f09/install.sh",
+    "sha256": "5f333bbe53bc490e51e7ccb1df8779b3dd6ee73a1a7379efda216edb08ccb148"
+  },
+  "uv": {
+    "version": "0.11.7",
+    "targets": {
+      "arm64": {
+        "asset": "uv-aarch64-apple-darwin.tar.gz",
+        "sha256": "66e37d91f839e12481d7b932a1eccbfe732560f42c1cfb89faddfa2454534ba8"
+      },
+      "x86_64": {
+        "asset": "uv-x86_64-apple-darwin.tar.gz",
+        "sha256": "0a4bc8fcde4974ea3560be21772aeecab600a6f43fa6e58169f9fa7b3b71d302"
+      }
+    }
+  },
+  "python": "3.13.9",
+  "node": {
+    "version": "24.14.0",
+    "targets": {
+      "arm64": {
+        "asset": "node-v24.14.0-darwin-arm64.tar.gz",
+        "sha256": "a1a54f46a750d2523d628d924aab61758a51c9dad3e0238beb14141be9615dd3"
+      },
+      "x86_64": {
+        "asset": "node-v24.14.0-darwin-x64.tar.gz",
+        "sha256": "f2879eb810e25993a0578e5d878930266fd2eafcffe9f2839b3d8db354d4879e"
+      }
+    }
+  },
+  "axe": {
+    "version": "1.8.0",
+    "url": "https://github.com/cameroncooke/AXe/releases/download/v1.8.0/AXe-macOS-v1.8.0-universal.tar.gz",
+    "sha256": "7b76340b72e90d0f211bc7c4636f15009076eff07acef2f2b632b175debd8834"
+  },
+  "claude": "2.1.309",
+  "xcodebuildmcp": "2.7.0",
+  "gcloud": {
+    "version": "591.0.0",
+    "targets": {
+      "arm64": {
+        "asset": "google-cloud-cli-591.0.0-darwin-arm.tar.gz",
+        "sha256": "85cb726919838faff48bfba7cf676b691b0202bec7c25aabdc116649c6843242"
+      },
+      "x86_64": {
+        "asset": "google-cloud-cli-591.0.0-darwin-x86_64.tar.gz",
+        "sha256": "89c3ca942eb609293dff5b549ec6bae5d9ec41633a132aeb8dd8087a915ab3a0"
+      }
+    },
+    "checksum_source": "https://formulae.brew.sh/api/cask/gcloud-cli.json"
+  }
+}

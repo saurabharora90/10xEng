@@ -1,0 +1,17 @@
+{
+  "worker": "mobile-dev-mac-1",
+  "server": "https://YOUR-COORDINATOR",
+  "skills_directory": "~/.agents/skills",
+  "required_skills": [
+    "xcodebuildmcp-cli"
+  ],
+  "max_active_sessions": 1,
+  "worker_token_file": "~/.config/mobile-dev/{worker}.token",
+  "render_admission": {
+    "activity_file": null,
+    "max_age_seconds": 10,
+    "min_available_memory_gib": 4
+  },
+  "repository_setup": [],
+  "repository_environment": {}
+}

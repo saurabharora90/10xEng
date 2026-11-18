@@ -1,0 +1,10 @@
+# Coordinator-only OAuth secret; workers request it for an active agent job.
+services:
+  service:
+    environment:
+      MOBILE_DEV_CLAUDE_TOKEN_PATH: /run/secrets/claude_oauth_token
+    secrets:
+      - claude_oauth_token
+secrets:
+  claude_oauth_token:
+    file: ${MOBILE_DEV_CLAUDE_TOKEN_FILE:?Set the external OAuth token file path}

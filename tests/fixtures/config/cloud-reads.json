@@ -1,0 +1,10 @@
+{
+  "objects": [
+    {
+      "uri_prefix": "gs://example-approved-artifacts/ExampleFramework/",
+      "name_pattern": "[a-f0-9]{64}\\.tar\\.gz",
+      "max_bytes": 268435456,
+      "bootstrap": true
+    }
+  ]
+}

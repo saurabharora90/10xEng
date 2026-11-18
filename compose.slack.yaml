@@ -1,0 +1,13 @@
+# Optional inbound Slack events; the signing secret never reaches workers.
+services:
+  service:
+    environment:
+      MOBILE_DEV_SLACK_SIGNING_SECRET_PATH: /run/secrets/slack_signing_secret
+      MOBILE_DEV_SLACK_TEAM_ID: ${MOBILE_DEV_SLACK_TEAM_ID:?Set the approved workspace}
+      MOBILE_DEV_SLACK_APP_ID: ${MOBILE_DEV_SLACK_APP_ID:?Set the installed app ID}
+      MOBILE_DEV_SLACK_BOT_USER_ID: ${MOBILE_DEV_SLACK_BOT_USER_ID:?Set the bot user ID}
+    secrets:
+      - slack_signing_secret
+secrets:
+  slack_signing_secret:
+    file: ${MOBILE_DEV_SLACK_SIGNING_SECRET_FILE:?Set the external signing secret file path}

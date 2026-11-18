@@ -1,0 +1,21 @@
+{
+  "name": "10xeng-provider-sdk",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@linear/sdk": "102.0.0",
+    "@octokit/auth-app": "8.3.1",
+    "@octokit/webhooks": "14.2.0",
+    "octokit": "5.0.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "^5.9"
+  }
+}

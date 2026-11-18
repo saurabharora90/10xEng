@@ -1,0 +1,5 @@
+# Optional browser sign-in for the local coordinator; worker/provider auth is unchanged.
+services:
+  service:
+    env_file:
+      - .env.google

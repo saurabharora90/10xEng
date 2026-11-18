@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.*.example
+.state/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+provider-sdk/dist/
+native/.build/

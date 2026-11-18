@@ -1,0 +1,16 @@
+# Opt-in development ingress only. No worker, repo, Docker socket, or key mount.
+services:
+  service:
+    # Ingress is only loopback and this Compose network; trust tunnel proxy headers
+    # so HTTPS cookies and browser/WebSocket origin checks see the external scheme.
+    command: ["uv", "run", "--no-sync", "uvicorn", "mobile_dev.server:create_app", "--factory", "--host", "0.0.0.0", "--port", "8765", "--proxy-headers", "--forwarded-allow-ips", "*", "--no-access-log"]
+  tunnel:
+    image: cloudflare/cloudflared@sha256:4955524aeaa379e154023d5a027c250f7b35041a2e7e950cf13f144bc9b9c5ba
+    command: ["tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://service:8765"]
+    depends_on:
+      service:
+        condition: service_healthy
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"

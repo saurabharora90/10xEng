@@ -1,0 +1,12 @@
+# Optional coordinator-only App key mount. Enable through ignored .env.github.
+services:
+  service:
+    environment:
+      MOBILE_DEV_GITHUB_APP_ID: ${MOBILE_DEV_GITHUB_APP_ID:?Set the GitHub App ID}
+      MOBILE_DEV_GITHUB_INSTALLATION_ID: ${MOBILE_DEV_GITHUB_INSTALLATION_ID:?Set the installation ID}
+      MOBILE_DEV_GITHUB_KEY_PATH: /run/secrets/github_app_key
+    secrets:
+      - github_app_key
+secrets:
+  github_app_key:
+    file: ${MOBILE_DEV_GITHUB_KEY_FILE:?Set the external PEM file path}

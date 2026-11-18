@@ -1,0 +1,7 @@
+{
+  "repository": "example/mobile-app",
+  "base_branch": "main",
+  "bot_login": "10xEng[bot]",
+  "commit_name": "10xEng[bot]",
+  "commit_email": "10xEng[bot]@users.noreply.github.com"
+}

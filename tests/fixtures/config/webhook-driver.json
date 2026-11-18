@@ -1,0 +1,23 @@
+{
+  "api_url": "https://mobile-dev-api.example.com",
+  "browser_url": "https://mobile-dev-api.example.com",
+  "providers": {
+    "slack": {
+      "team": "TSMOKE",
+      "app": "ASMOKE",
+      "bot": "UBOT",
+      "user": "UOPERATOR",
+      "channel": "CSMOKE",
+      "secret_file": "/ABSOLUTE/PRIVATE/slack-signing-secret"
+    },
+    "linear": {
+      "organization": "00000000-0000-4000-8000-000000000001",
+      "app": "00000000-0000-4000-8000-000000000002",
+      "bot": "00000000-0000-4000-8000-000000000003",
+      "webhook": "00000000-0000-4000-8000-000000000004",
+      "user": "00000000-0000-4000-8000-000000000005",
+      "team": "00000000-0000-4000-8000-000000000007",
+      "secret_file": "/ABSOLUTE/PRIVATE/linear-signing-secret"
+    }
+  }
+}

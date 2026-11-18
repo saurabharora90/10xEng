@@ -1,0 +1,10 @@
+services:
+  service:
+    environment:
+      MOBILE_DEV_CLOUD_READS_PATH: /run/config/cloud/reads.json
+    configs:
+      - source: cloud_reads
+        target: /run/config/cloud/reads.json
+configs:
+  cloud_reads:
+    file: ${MOBILE_DEV_CLOUD_READS_FILE:?Set the approved cloud-read resource file}

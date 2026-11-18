@@ -1,0 +1,15 @@
+# Optional Linear replies in the coordinator process.
+services:
+  service:
+    environment:
+      MOBILE_DEV_PUBLIC_URL: ${MOBILE_DEV_PUBLIC_URL:?Set the authenticated HTTPS dashboard URL}
+      MOBILE_DEV_LINEAR_ORGANIZATION_ID: ${MOBILE_DEV_LINEAR_ORGANIZATION_ID:?Set the approved organization UUID}
+      MOBILE_DEV_LINEAR_CLIENT_ID: ${MOBILE_DEV_LINEAR_CLIENT_ID:?Set the OAuth client ID}
+      MOBILE_DEV_LINEAR_APP_USER_ID: ${MOBILE_DEV_LINEAR_APP_USER_ID:?Set the installed app user UUID}
+      MOBILE_DEV_LINEAR_CLIENT_SECRET_PATH: /run/secrets/linear_client_secret
+    secrets:
+      - linear_client_secret
+
+secrets:
+  linear_client_secret:
+    file: ${MOBILE_DEV_LINEAR_CLIENT_SECRET_FILE:?Set the external client secret file path}

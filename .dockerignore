@@ -1,0 +1,14 @@
+*
+!pyproject.toml
+!uv.lock
+!mobile_dev
+!mobile_dev/**
+**/__pycache__
+
+!repository-config.json
+!provider-sdk
+!provider-sdk/package.json
+!provider-sdk/package-lock.json
+!provider-sdk/tsconfig.json
+!provider-sdk/src
+!provider-sdk/src/**

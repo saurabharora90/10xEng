@@ -1,0 +1,32 @@
+# Synthetic test input, not an operator deployment configuration.
+containers:
+- name: api
+  env:
+  - name: MOBILE_DEV_SLACK_SIGNING_SECRET_PATH
+    value: /run/secrets/slack-signing/secret
+  - name: MOBILE_DEV_SLACK_TEAM_ID
+    value: T123
+  - name: MOBILE_DEV_SLACK_APP_ID
+    value: A123
+  - name: MOBILE_DEV_SLACK_BOT_USER_ID
+    value: U999
+  - name: MOBILE_DEV_SLACK_BOT_TOKEN_PATH
+    value: /run/secrets/slack-bot/token
+  volumeMounts:
+  - name: slack-signing-secret
+    mountPath: /run/secrets/slack-signing
+  - name: slack-bot-token
+    mountPath: /run/secrets/slack-bot
+volumes:
+- name: slack-signing-secret
+  secret:
+    secretName: mobile-dev-slack-signing-secret
+    items:
+    - key: '1'
+      path: secret
+- name: slack-bot-token
+  secret:
+    secretName: mobile-dev-slack-bot-token
+    items:
+    - key: '1'
+      path: token

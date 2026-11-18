@@ -1,0 +1,14 @@
+# Native Linear event intake only; no outbound API credentials are mounted here.
+services:
+  service:
+    environment:
+      MOBILE_DEV_LINEAR_SIGNING_SECRET_PATH: /run/secrets/linear_signing_secret
+      MOBILE_DEV_LINEAR_ORGANIZATION_ID: ${MOBILE_DEV_LINEAR_ORGANIZATION_ID:?Set the approved organization UUID}
+      MOBILE_DEV_LINEAR_CLIENT_ID: ${MOBILE_DEV_LINEAR_CLIENT_ID:?Set the OAuth client ID}
+      MOBILE_DEV_LINEAR_APP_USER_ID: ${MOBILE_DEV_LINEAR_APP_USER_ID:?Set the installed app user UUID}
+      MOBILE_DEV_LINEAR_WEBHOOK_ID: ${MOBILE_DEV_LINEAR_WEBHOOK_ID:?Set the webhook UUID}
+    secrets:
+      - linear_signing_secret
+secrets:
+  linear_signing_secret:
+    file: ${MOBILE_DEV_LINEAR_SIGNING_SECRET_FILE:?Set the external signing secret file path}

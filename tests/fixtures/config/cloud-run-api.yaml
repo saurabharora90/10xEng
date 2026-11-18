@@ -1,0 +1,104 @@
+# Synthetic test input, not an operator deployment configuration.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: mobile-dev-api
+  annotations:
+    run.googleapis.com/ingress: all
+    run.googleapis.com/invoker-iam-disabled: 'true'
+    run.googleapis.com/minScale: '1'
+    run.googleapis.com/maxScale: '1'
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/cpu-throttling: 'false'
+        run.googleapis.com/execution-environment: gen2
+        run.googleapis.com/cloudsql-instances: example-project:us-central1:mobile-dev-postgres
+    spec:
+      containerConcurrency: 100
+      timeoutSeconds: 3600
+      serviceAccountName: coordinator-runtime@example-project.iam.gserviceaccount.com
+      containers:
+        - name: api
+          image: REGION-docker.pkg.dev/PROJECT/REPOSITORY/mobile-dev@sha256:DIGEST
+          ports:
+            - containerPort: 8765
+          env:
+            - name: FORWARDED_ALLOW_IPS
+              value: '*'
+            - name: MOBILE_DEV_UI_AUTH
+              value: google
+            - name: MOBILE_DEV_GOOGLE_CLIENT_ID
+              value: '123456789-example.apps.googleusercontent.com'
+            - name: MOBILE_DEV_RECORDINGS_BUCKET
+              value: example-project-mobile-dev-recordings
+            - name: MOBILE_DEV_PUBLIC_URL
+              value: https://mobile-dev.example.com
+            - name: MOBILE_DEV_GOOGLE_DOMAIN
+              value: example.com
+            - name: MOBILE_DEV_GOOGLE_ADMINS
+              value: admin@example.com
+            - name: MOBILE_DEV_CLOUD_READS_PATH
+              value: /run/config/cloud/reads.json
+            - name: MOBILE_DEV_GITHUB_APP_ID
+              value: '123456'
+            - name: MOBILE_DEV_GITHUB_INSTALLATION_ID
+              value: '789012'
+            - name: MOBILE_DEV_GITHUB_KEY_PATH
+              value: /run/secrets/github-app/key.pem
+            - name: MOBILE_DEV_CLAUDE_TOKEN_PATH
+              value: /run/secrets/claude/token
+            - name: MOBILE_DEV_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: mobile-dev-database-url
+                  key: '1'
+            - name: MOBILE_DEV_PREVIEW_GRACE_SECONDS
+              value: '30'
+            - name: MOBILE_DEV_PUBSUB_PROJECT
+              value: example-project
+            - name: MOBILE_DEV_PUBSUB_TOPIC
+              value: mobile-dev-jobs
+            - name: MOBILE_DEV_PUBSUB_SUBSCRIPTION
+              value: mobile-dev-coordinator
+            - name: MOBILE_DEV_PUBSUB_REGION
+              value: us-central1
+          volumeMounts:
+            - name: cloud-reads
+              mountPath: /run/config/cloud
+            - name: github-app-key
+              mountPath: /run/secrets/github-app
+            - name: claude-oauth
+              mountPath: /run/secrets/claude
+          resources:
+            limits:
+              cpu: '1'
+              memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8765
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8765
+      volumes:
+        - name: cloud-reads
+          secret:
+            secretName: mobile-dev-cloud-reads
+            items:
+              - key: '1'
+                path: reads.json
+        - name: github-app-key
+          secret:
+            secretName: mobile-dev-github-app-key
+            items:
+              - key: '1'
+                path: key.pem
+        - name: claude-oauth
+          secret:
+            secretName: mobile-dev-claude-oauth
+            items:
+              - key: '1'
+                path: token

@@ -1,0 +1,34 @@
+# Synthetic test input, not an operator deployment configuration.
+containers:
+- name: api
+  env:
+  - name: MOBILE_DEV_LINEAR_SIGNING_SECRET_PATH
+    value: /run/secrets/linear-signing/secret
+  - name: MOBILE_DEV_LINEAR_ORGANIZATION_ID
+    value: 00000000-0000-0000-0000-000000000001
+  - name: MOBILE_DEV_LINEAR_CLIENT_ID
+    value: 00000000-0000-0000-0000-000000000002
+  - name: MOBILE_DEV_LINEAR_APP_USER_ID
+    value: 00000000-0000-0000-0000-000000000003
+  - name: MOBILE_DEV_LINEAR_WEBHOOK_ID
+    value: 00000000-0000-0000-0000-000000000004
+  - name: MOBILE_DEV_LINEAR_CLIENT_SECRET_PATH
+    value: /run/secrets/linear-client/secret
+  volumeMounts:
+  - name: linear-signing-secret
+    mountPath: /run/secrets/linear-signing
+  - name: linear-client-secret
+    mountPath: /run/secrets/linear-client
+volumes:
+- name: linear-signing-secret
+  secret:
+    secretName: mobile-dev-linear-signing-secret
+    items:
+    - key: '1'
+      path: secret
+- name: linear-client-secret
+  secret:
+    secretName: mobile-dev-linear-client-secret
+    items:
+    - key: '1'
+      path: secret

@@ -1,0 +1,8 @@
+{
+  "name": "mobile-dev-worker-tools",
+  "private": true,
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.309",
+    "xcodebuildmcp": "2.7.0"
+  }
+}
