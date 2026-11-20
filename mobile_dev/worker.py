@@ -715,6 +715,8 @@ class Worker:
                 data = json.loads(line)
             except ValueError:
                 return
+            if not isinstance(data, dict):
+                return
             if data.get("type") == "system" and data.get("subtype") == "init":
                 missing = sorted(set(library) - set(data.get("skills", [])))
                 if missing:
@@ -723,8 +725,7 @@ class Worker:
                     )
                 metadata["claude_session"] = data["session_id"]
                 self.save_metadata(session, metadata)
-            if data.get("type") == "result":
-                result = data
+            result = agent_response.update_result(result, data)
 
         if not device:
             raise RuntimeError("Agent job needs an assigned simulator before execution")

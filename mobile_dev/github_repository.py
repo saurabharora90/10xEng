@@ -42,15 +42,18 @@ class ReadToken:
         return dataclasses.asdict(self)
 
 
-def recording_section(session, url):
+def recording_section(session, url, *, recording=True):
     if not re.fullmatch(r"[a-f0-9]{32}", session) or not re.fullmatch(
         r"https?://[^\s()<>]+/recordings/session/" + session, url
     ):
         raise GitHubAppError("Invalid session recording URL")
     public_url = url.removesuffix("/recordings/session/" + session)
+    links = f"[View session]({public_url}/#session={session})"
+    if recording:
+        links += f" · [View recording]({url})"
     return (
         f"<!-- mobile-dev-recording:{session}:start -->\n"
-        f"[View session]({public_url}/#session={session})\n"
+        f"{links}\n"
         f"<!-- mobile-dev-recording:{session}:end -->"
     )
 

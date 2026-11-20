@@ -289,7 +289,7 @@ def test_description_append_preserves_body_and_reconciles_lost_response():
     )
     assert len(patches) == 1 and body.startswith(original + "\n\n")
     assert body.count("[View session](https://mobile.example/#session=" + session + ")") == 1
-    assert asset not in body
+    assert f"[View recording]({asset})" in body
     with pytest.raises(github_repository.GitHubAppError, match="Invalid session recording URL"):
         repository.attach_proof(session, asset + "-different", branch="codex/mobile-dev/" + session)
 
@@ -318,7 +318,7 @@ def test_recording_link_is_idempotent_and_preserves_user_edits():
     assert body.startswith(original)
     assert "## Additional notes\nKeep these notes." in body
     assert body.count("[View session](https://mobile.example/#session=" + session + ")") == 1
-    assert "View recording" not in body
+    assert body.count(f"[View recording]({url})") == 1
     repository.attach_proof(session, url, branch="codex/mobile-dev/" + session)
     assert len(patches) == 1  # A follow-up keeps the same stable link, with no duplicate section.
     body += "\n\nReviewer note after the link."
@@ -374,8 +374,8 @@ def test_session_link_without_video_and_recording_upgrade_preserve_description(l
     repository.attach_proof(session, recording, branch="codex/mobile-dev/" + session)
     repository.attach_session(session, base, branch="codex/mobile-dev/" + session)
     assert body.count("[View session]") == 1
-    assert "[View recording]" not in body
-    assert len(patches) == 1
+    assert body.count(f"[View recording]({recording})") == 1
+    assert len(patches) == 2
 
 
 @pytest.mark.parametrize("has_pr", [False, True])

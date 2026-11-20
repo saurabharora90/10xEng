@@ -44,6 +44,52 @@ def test_agent_response_requires_successful_structured_result():
             agent_response.parse(payload)
 
 
+def test_empty_cli_trailer_preserves_latest_structured_answer():
+    first = {
+        "type": "result",
+        "structured_output": {"response": "Waiting", "summary": "Waiting", "outcome": "incomplete"},
+    }
+    latest = {
+        "type": "result",
+        "structured_output": {"response": "Done", "summary": "Done", "outcome": "completed"},
+    }
+    result = None
+    for event in (
+        first,
+        {"type": "assistant", "message": {"content": []}},
+        latest,
+        {"type": "system", "subtype": "init"},
+        {"type": "result", "subtype": "success", "is_error": False, "result": ""},
+    ):
+        result = agent_response.update_result(result, event)
+    assert agent_response.parse(result).model_dump() == latest["structured_output"]
+
+
+@pytest.mark.parametrize("next_turn", [False, "assistant", "user"])
+@pytest.mark.parametrize(
+    "trailer",
+    [
+        {"type": "result", "subtype": "success", "is_error": False, "result": ""},
+        {"type": "result", "subtype": "success", "is_error": False, "result": "new prose"},
+        {"type": "result", "subtype": "success", "is_error": False, "structured_output": {}},
+        {"type": "result", "subtype": "error", "is_error": True, "result": ""},
+    ],
+)
+def test_cli_trailers_cannot_hide_new_work_or_invalid_results(next_turn, trailer):
+    result = {
+        "type": "result",
+        "structured_output": {"response": "Done", "summary": "Done", "outcome": "completed"},
+    }
+    if next_turn:
+        result = agent_response.update_result(result, {"type": next_turn})
+    result = agent_response.update_result(result, trailer)
+    if not next_turn and trailer.get("result") == "" and not trailer.get("is_error"):
+        assert agent_response.parse(result).response == "Done"
+    else:
+        with pytest.raises(ValueError):
+            agent_response.parse(result)
+
+
 def test_typed_response_normalizes_summary_without_rewriting_answer():
     parsed = agent_response.parse(
         {

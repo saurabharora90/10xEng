@@ -8,6 +8,8 @@ previews through a Google-authenticated session page. This guide covers installa
 iOS simulators.
 
 The session page shows requests, results, logs, PRs and recordings, with a live simulator view.
+Uploaded recordings also appear as **View recording** links in Slack, Linear and the PR description;
+playback requires dashboard sign-in. PRs without an uploaded recording show only **View session**.
 Slack, Linear and GitHub requests show their author’s display name when profile access is available.
 Each turn retains its own author, including follow-ups from other participants. Names are cached;
 unavailable profiles or historical requests without a verified author fall back to “Requester”.

@@ -796,6 +796,10 @@ def test_claude_auto_mode_resume_and_discovered_skill(
                     )
                 )
             )
+            kwargs["on_line"]("42")
+            kwargs["on_line"](
+                json.dumps(dict(type="result", subtype="success", is_error=False, result=""))
+            )
             return ""
 
         revoked = []

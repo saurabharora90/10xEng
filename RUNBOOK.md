@@ -63,6 +63,8 @@ original recordings across updates; do not delete it to force another upload. Na
 shutdown and app snapshotting finish before another task uses the simulator. The coding agent
 writes the response, fallback summary and outcome together; there is no separate summarization
 call. The Stop checker remains enabled.
+An empty successful CLI trailer preserves the preceding structured answer. Further agent/user
+messages invalidate that answer until a new result arrives; malformed responses and errors still fail.
 
 1. Choose **Pause worker** beside its status in `/admin`, or use
    `POST /api/workers/WORKER/drain`, body `{"draining":true}`.

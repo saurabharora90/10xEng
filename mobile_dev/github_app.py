@@ -167,10 +167,11 @@ class GitHubApp:
             public_url.rstrip("/") + "/recordings/session/" + session,
             branch=branch,
             number=number,
+            recording=False,
         )
 
-    def attach_proof(self, session, url, *, branch, number=None):
-        section = github_repository.recording_section(session, url)
+    def attach_proof(self, session, url, *, branch, number=None, recording=True):
+        section = github_repository.recording_section(session, url, recording=recording)
         pr = self.pull_request(session, branch=branch, number=number)
         if pr.get("state") != "open":
             raise github_repository.GitHubAppError("Cannot attach proof to a closed session draft")
@@ -191,6 +192,10 @@ class GitHubApp:
                 ):
                     raise failures.InvariantViolation("Recording section markers are ambiguous")
                 first, last = body.index(start), body.index(end) + len(end)
+                # PR discovery also refreshes this section before later uploads.
+                # Keep an already-published recording link during that refresh.
+                if not recording and f"[View recording]({url})" in body[first:last]:
+                    section = github_repository.recording_section(session, url)
                 updated = body[:first] + section + body[last:]
             else:
                 updated = body + ("\n\n" if body else "") + section

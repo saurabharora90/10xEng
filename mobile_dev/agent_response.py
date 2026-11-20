@@ -71,6 +71,23 @@ class AgentResponse(pydantic.BaseModel):
         return summary
 
 
+def update_result(previous, event):
+    """Keep an answer across empty CLI trailers, never across further agent work."""
+    if event.get("type") in ("assistant", "user"):
+        return None
+    if event.get("type") != "result":
+        return previous
+    if (
+        previous is not None
+        and event.get("subtype") == "success"
+        and event.get("is_error") is False
+        and event.get("result") == ""
+        and event.get("structured_output") is None
+    ):
+        return previous
+    return event
+
+
 def parse(result) -> AgentResponse:
     """Accept only a successful CLI structured result, never parse assistant prose."""
     if not isinstance(result, dict) or result.get("is_error"):
