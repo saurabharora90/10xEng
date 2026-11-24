@@ -101,9 +101,12 @@ Optional cloud access:
   bucket/session retention together; deleting either can break playback.
 - **Agent investigations:** set `MOBILE_DEV_GOOGLE_AGENT_SERVICE_ACCOUNT`. Enable IAM Credentials
   API, grant the coordinator `iam.serviceAccounts.getAccessToken` on that identity, and grant that
-  identity the required Logging/Storage read roles. It may be the coordinator's own account.
-  Workers refresh short-lived read tokens during agent turns; issued tokens remain valid until
-  expiry. Missing cloud access can block evidence gathering without preventing other task work.
+  identity the required read roles for the services and resources agents need. Service-account
+  IAM grants control access, including any write access. It may be the coordinator's own account.
+  Workers obtain short-lived tokens each turn and automatically refresh them during longer turns.
+  IAM grant changes do not require redeployment or a new session; allow for IAM propagation.
+  Issued tokens remain valid until expiry. Missing cloud access can block evidence gathering
+  without preventing other task work.
 - **Build artifacts:** configure approved bucket/prefix access through
   [cloud_reads.py](mobile_dev/cloud_reads.py); sample-media access is a separate grant.
 

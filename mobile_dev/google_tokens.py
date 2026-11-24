@@ -1,4 +1,4 @@
-"""Coordinator-issued, short-lived read-only Google credentials for active agent jobs."""
+"""Coordinator-issued, short-lived Google credentials governed by service-account IAM."""
 
 import datetime
 import os
@@ -11,10 +11,7 @@ import google.auth.exceptions
 import google.auth.transport.requests
 import httpx
 
-SCOPES = (
-    "https://www.googleapis.com/auth/logging.read",
-    "https://www.googleapis.com/auth/devstorage.read_only",
-)
+SCOPES = ("https://www.googleapis.com/auth/cloud-platform",)
 LIFETIME = 900
 
 

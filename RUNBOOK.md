@@ -198,7 +198,9 @@ confirmed. Then remove ticket and candidate. Re-enabling a revoked name does not
 Replace provider/model/GitHub secrets at their coordinator sources, not with personal Mac logins.
 
 For Google-read failures, check `MOBILE_DEV_GOOGLE_AGENT_SERVICE_ACCOUNT`, IAM Credentials API,
-coordinator impersonation permission and target resource read roles. Test an uncached read with
+coordinator impersonation permission and the target service account's IAM grants. Workers obtain
+short-lived tokens each turn and automatically refresh them during longer turns. IAM grant changes
+do not require a deployment or a new session; allow for IAM propagation. Test an uncached read with
 the relevant identity; cached artifacts do not prove access. Never copy service-account keys.
 
 ## Previews and storage

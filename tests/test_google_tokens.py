@@ -28,15 +28,12 @@ def token(seconds=900):
     }
 
 
-def test_mint_uses_fixed_read_scopes_and_lifetime():
+def test_mint_uses_cloud_platform_scope_and_short_lifetime():
     def handle(request):
         assert request.url.host == "iamcredentials.googleapis.com"
         assert request.url.path.endswith(ACCOUNT + ":generateAccessToken")
         assert json.loads(request.content) == {
-            "scope": [
-                "https://www.googleapis.com/auth/logging.read",
-                "https://www.googleapis.com/auth/devstorage.read_only",
-            ],
+            "scope": ["https://www.googleapis.com/auth/cloud-platform"],
             "lifetime": "900s",
         }
         value = token()
