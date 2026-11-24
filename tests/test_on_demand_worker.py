@@ -2,8 +2,10 @@
 
 import asyncio
 import json
+import os
 import plistlib
 import threading
+import time
 
 import httpx
 import pytest
@@ -163,7 +165,40 @@ def test_shutdown_cannot_interrupt_active_job(tmp_path):
     asyncio.run(run())
 
 
-def test_expiry_removes_local_session_but_preserves_pending_recording(tmp_path):
+def test_stopping_preview_starts_its_idle_cache_retention_period(tmp_path):
+    async def run():
+        worker = make_worker(tmp_path)
+        session = "a" * 32
+        worker.save_metadata(session, {"simulator": "device"})
+        directory = worker.root / session
+        old = time.time() - 10 * 86400
+        os.utime(directory, (old, old))
+        worker.previews[session] = "device"
+        shutdown_finished = asyncio.Event()
+
+        async def shutdown(device):
+            assert device == "device"
+            shutdown_finished.set()
+
+        worker.shutdown_device = shutdown
+        try:
+            async with worker.storage_lock:
+                stopping = asyncio.create_task(worker.stop_preview(session))
+                await asyncio.wait_for(shutdown_finished.wait(), 2)
+                assert not stopping.done()
+                assert directory.stat().st_mtime == old
+                assert session in worker.previews
+            assert await asyncio.wait_for(stopping, 2)
+            assert time.time() - directory.stat().st_mtime < 2
+            assert session not in worker.previews
+        finally:
+            await worker.client.aclose()
+            worker.lock.close()
+
+    asyncio.run(run())
+
+
+def test_expiry_removes_local_session_but_preserves_pending_recording(tmp_path, monkeypatch):
     async def run():
         worker = make_worker(tmp_path)
         session = "a" * 32
@@ -171,6 +206,13 @@ def test_expiry_removes_local_session_but_preserves_pending_recording(tmp_path):
             session, {"branch": worker.repository_config.branch(session), "simulator": "device"}
         )
         directory = worker.root / session
+        derived_data = tmp_path / "home/Library/Developer/Xcode/DerivedData"
+        build = derived_data / "App-session"
+        build.mkdir(parents=True)
+        (build / "info.plist").write_bytes(
+            plistlib.dumps({"WorkspacePath": str(directory / "source/App.xcodeproj")})
+        )
+        monkeypatch.setattr("mobile_dev.storage.Path.home", lambda: tmp_path / "home")
         (directory / "claude").mkdir()
         (directory / "claude" / "history").write_text("conversation")
         await worker.prepare(session)
@@ -213,7 +255,7 @@ def test_expiry_removes_local_session_but_preserves_pending_recording(tmp_path):
                 )
                 is False
             )
-            assert proof.exists() and commands == []
+            assert proof.exists() and commands == [] and build.exists()
             proof.unlink()
             assert await worker.expire_local_session(
                 session,
@@ -223,7 +265,7 @@ def test_expiry_removes_local_session_but_preserves_pending_recording(tmp_path):
                     "branch": worker.repository_config.branch(session),
                 },
             )
-            assert not directory.exists() and not cached.exists()
+            assert not directory.exists() and not cached.exists() and not build.exists()
             assert ["xcrun", "simctl", "delete", "device"] in commands
             assert reports[-1][1]["state"] == "cleaned"
         finally:

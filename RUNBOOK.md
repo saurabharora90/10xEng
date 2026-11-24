@@ -213,14 +213,27 @@ Browser tabs pause their simulator connection after 30 seconds in the background
 when visible again. Closing a tab releases its viewer; the existing preview grace period still
 allows a quick return without restarting the simulator.
 
+Expired-session cleanup also removes Xcode DerivedData whose recorded workspace belongs to that
+session's worktree, including Swift package build products. Other sessions' DerivedData and shared
+Xcode caches are preserved.
+
+Under disk pressure, between jobs the worker first reclaims managed dependency caches, then
+reclaims its own older idle sessions' DerivedData, oldest first, until the free-space minimum is
+met. Build caches and session activity must be at least `build_cache_idle_days` old (default one
+day). Executions awaiting recovery and resident previews are excluded. Worktrees, conversations,
+recordings and session lifetimes are preserved; the next build recreates evicted products.
+Shared Xcode caches and other installations' build products are not swept.
+
 For disk pressure, inspect the private profile limits and run from the installed release:
 
 ```bash
 uv run --no-sync python -m mobile_dev.storage --state "$fleet_root/state"
 ```
 
-Review candidates before using `--apply`. Protect active work and pending recordings. Export
-needed edits before session expiry; see [storage.py](mobile_dev/storage.py) for eligibility/limits.
+Review candidates before using `--apply`. Protect active work and pending recordings.
+Standalone `--apply` requires stopping the managed worker first; its process lock prevents
+manual cache cleanup from racing builds. Prefer automatic between-job maintenance.
+Export needed edits before session expiry; see [storage.py](mobile_dev/storage.py) for eligibility/limits.
 Preserve recording originals until upload and PR reference are confirmed. Recording staging admits
 one upload at a time to bound coordinator memory; concurrent attempts return HTTP 503 with
 `Retry-After` and stay in the worker's enrichment queue. Inspect

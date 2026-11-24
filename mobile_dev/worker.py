@@ -88,6 +88,7 @@ class Worker:
         self.shutdown = asyncio.Event()
         self.enrichment_wakeup = asyncio.Event()
         self.simulator_lock = asyncio.Lock()
+        self.storage_lock = asyncio.Lock()
         self.proof_locks = weakref.WeakValueDictionary()
         self.admission_policy = None
         self.instance = None
@@ -1488,8 +1489,12 @@ class Worker:
             device = self.previews.get(session) or self.read_metadata(session).get("simulator")
             if device:
                 await self.shutdown_device(device)
-            self.previews.pop(session, None)
-            self.preview_ready.discard(session)
+            async with self.storage_lock:
+                if session in self.previews and (self.root / session).is_dir():
+                    # Refresh retention before releasing the preview's storage protection.
+                    os.utime(self.root / session, None)
+                self.previews.pop(session, None)
+                self.preview_ready.discard(session)
             return True
 
     async def expire_local_session(self, session, *, assignment):
@@ -1534,7 +1539,8 @@ class Worker:
                     raise failures.InvariantViolation(
                         "Cleanup worktree conflicts with its assigned branch"
                     )
-        await self.stop_preview(session)
+        if not await self.stop_preview(session):
+            return False
         device = self.read_metadata(session).get("simulator")
         if device:
             devices = json.loads(
@@ -1544,6 +1550,10 @@ class Worker:
             )
             if any(d["udid"] == device for group in devices["devices"].values() for d in group):
                 await self.command(["xcrun", "simctl", "delete", device], job_bound=False)
+        # External Xcode build products outlive git worktree removal. Clean them before
+        # removing the source, and retry on failure before acknowledging session cleanup.
+        async with self.storage_lock:
+            await asyncio.to_thread(storage.remove_session_build_caches, source)
         if directory.exists():
             if source.exists():
                 await self.command(
@@ -1721,9 +1731,16 @@ class Worker:
         if self.storage_status is None or time.monotonic() - self.storage_checked >= 60:
             previous = self.storage_status
             try:
-                self.storage_status = await asyncio.to_thread(
-                    storage.maintain, self.root, self.storage_policy, apply=True
-                )
+                async with self.storage_lock:
+                    self.storage_status = await asyncio.to_thread(
+                        storage.maintain,
+                        self.root,
+                        self.storage_policy,
+                        apply=True,
+                        protected=self.executions.protected_sessions()
+                        | set(self.previews)
+                        | ({self.job["session"]} if self.job else set()),
+                    )
                 if (
                     previous is None
                     or previous["ready"] != self.storage_status["ready"]
