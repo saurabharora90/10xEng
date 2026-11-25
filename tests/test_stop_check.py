@@ -7,7 +7,27 @@ from pathlib import Path
 
 import pytest
 
-from mobile_dev import stop_check
+from mobile_dev import agent_response, stop_check
+
+RESPONSE = {"response": "Latest answer", "summary": "Latest answer", "outcome": "completed"}
+
+
+def structured(context, **kwargs):
+    call = {
+        "tool_name": "StructuredOutput",
+        "tool_input": RESPONSE,
+        "tool_use_id": "structured",
+        **kwargs,
+    }
+    stop_check.check(context, {"hook_event_name": "PostToolUse", **call})
+    return stop_check.check(
+        context,
+        {
+            "hook_event_name": "PostToolBatch",
+            "tool_calls": [call],
+            "agent_id": kwargs.get("agent_id"),
+        },
+    )
 
 
 def entry(role, content):
@@ -63,7 +83,9 @@ def setup(tmp_path):
         "last_assistant_message": "Skipped audit and formatting.",
         "stop_hook_active": False,
     }
-    return context / "stop-check.json", event, config
+    path = context / "stop-check.json"
+    structured(path)
+    return path, event, config
 
 
 def test_same_turn_evidence_and_compound_output(tmp_path):
@@ -75,7 +97,13 @@ def test_same_turn_evidence_and_compound_output(tmp_path):
     assert "mise ERROR" in text and "format | tail" in text
     assert not data["truncated"]
     settings = json.loads((config / "settings.json").read_text())
-    assert set(settings["hooks"]) == {"Stop"}
+    assert set(settings["hooks"]) == {
+        "Stop",
+        "UserPromptSubmit",
+        "PostToolUse",
+        "PostToolUseFailure",
+        "PostToolBatch",
+    }
     assert context.stat().st_mode & 0o777 == 0o600
     assert (config / "settings.json").stat().st_mode & 0o777 == 0o600
     token = context.with_name("stop-check.token")
@@ -117,8 +145,10 @@ def test_checker_blocks_at_most_twice_without_recursive_hooks(tmp_path, monkeypa
 
     monkeypatch.setattr(stop_check.subprocess, "run", run)
     for active in (False, True):
+        structured(context)
         event["stop_hook_active"] = active
         assert stop_check.check(context, event)["decision"] == "block"
+    structured(context)
     assert stop_check.check(context, event) == {}
     assert len(calls) == 2
     assert all(not Path(call["cwd"]).exists() for call in calls)
@@ -194,3 +224,129 @@ def test_main_fails_open_without_printing_raw_errors(tmp_path, monkeypatch, caps
     captured = capsys.readouterr()
     assert json.loads(captured.out) == {}
     assert "unavailable" in captured.err and "secret" not in captured.err
+
+
+@pytest.mark.parametrize("pending", ["background_tasks", "session_crons"])
+def test_idle_then_wakeup_requires_fresh_structured_response(tmp_path, monkeypatch, pending):
+    context, event, _ = setup(tmp_path)
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Idle and response-format checks must not call the model")
+
+    monkeypatch.setattr(stop_check.subprocess, "run", unexpected)
+    event[pending] = [{"id": "pending"}]
+    assert stop_check.check(context, event) == {}
+    stop_check.check(context, {"hook_event_name": "UserPromptSubmit"})
+    # Even an unstructured interim response must be allowed to yield to pending work.
+    assert stop_check.check(context, event) == {}
+    assert json.loads(context.read_text())["response_blocks"] == 0
+    event[pending] = []
+    assert stop_check.check(context, event)["decision"] == "block"
+    structured(context)
+    state = json.loads(context.read_text())
+    state["blocks"] = stop_check.MAX_BLOCKS
+    context.write_text(json.dumps(state))
+    assert stop_check.check(context, event) == {}
+    # The worker consumes the latest CLI result, not the pre-wakeup answer.
+    previous = {"is_error": False, "structured_output": {**RESPONSE, "response": "Old answer"}}
+    assert agent_response.update_result(previous, {"type": "assistant"}) is None
+    assert agent_response.parse({"structured_output": RESPONSE}).response == "Latest answer"
+
+
+def test_response_guard_is_bounded_and_resets_on_each_wakeup(tmp_path):
+    context, event, _ = setup(tmp_path)
+    stop_check.check(context, {"hook_event_name": "UserPromptSubmit"})
+    for active in (False, True):
+        event["stop_hook_active"] = active
+        assert stop_check.check(context, event)["decision"] == "block"
+    assert stop_check.check(context, event) == {}
+    with pytest.raises(ValueError, match="required schema"):
+        agent_response.parse({"is_error": False, "result": "Plain text"})
+    stop_check.check(context, {"hook_event_name": "UserPromptSubmit"})
+    assert stop_check.check(context, event)["decision"] == "block"
+
+
+@pytest.mark.parametrize("pending", ["background_tasks", "session_crons"])
+def test_task_notification_cannot_reuse_interim_response_without_new_prompt(tmp_path, pending):
+    context, event, _ = setup(tmp_path)
+    state = json.loads(context.read_text())
+    state.update(blocks=stop_check.MAX_BLOCKS, response_blocks=stop_check.MAX_RESPONSE_BLOCKS)
+    context.write_text(json.dumps(state))
+    event[pending] = [{"id": "pending"}]
+    assert stop_check.check(context, event) == {}
+    state = json.loads(context.read_text())
+    assert not state["response_ready"]
+    assert state["response_blocks"] == 0
+    # Completion arrives as a task notification, with no UserPromptSubmit or tool calls.
+    event[pending] = []
+    event["last_assistant_message"] = "The background work is done."
+    assert stop_check.check(context, event)["decision"] == "block"
+    structured(context)
+    assert stop_check.check(context, event) == {}
+
+
+@pytest.mark.parametrize("name", ["PostToolUse", "PostToolUseFailure"])
+def test_further_tool_work_invalidates_structured_answer(tmp_path, name):
+    context, event, _ = setup(tmp_path)
+    stop_check.check(context, {"hook_event_name": name, "tool_name": "Bash"})
+    assert stop_check.check(context, event)["decision"] == "block"
+
+
+@pytest.mark.parametrize("structured_last", [False, True])
+@pytest.mark.parametrize("sibling_event", ["PostToolUse", "PostToolUseFailure"])
+def test_parallel_batch_cannot_mark_response_ready(tmp_path, structured_last, sibling_event):
+    context, event, _ = setup(tmp_path)
+    response = {"tool_name": "StructuredOutput", "tool_input": RESPONSE, "tool_use_id": "new"}
+    sibling = {"tool_name": "Bash", "tool_use_id": "sibling"}
+    hooks = [
+        {"hook_event_name": "PostToolUse", **response},
+        {"hook_event_name": sibling_event, **sibling},
+    ]
+    for hook in reversed(hooks) if structured_last else hooks:
+        stop_check.check(context, hook)
+    stop_check.check(
+        context, {"hook_event_name": "PostToolBatch", "tool_calls": [response, sibling]}
+    )
+    assert stop_check.check(context, event)["decision"] == "block"
+    structured(context)
+    assert json.loads(context.read_text())["response_ready"]
+
+
+def test_batch_requires_matching_successful_structured_call(tmp_path):
+    context, event, _ = setup(tmp_path)
+    # A batch does not inherit an earlier tool's success when its own call was refused.
+    stop_check.check(
+        context,
+        {
+            "hook_event_name": "PostToolBatch",
+            "tool_calls": [{"tool_name": "StructuredOutput", "tool_use_id": "refused"}],
+        },
+    )
+    assert stop_check.check(context, event)["decision"] == "block"
+
+
+def test_invalid_structured_call_and_subagents_cannot_satisfy_guard(tmp_path):
+    context, event, _ = setup(tmp_path)
+    stop_check.check(context, {"hook_event_name": "UserPromptSubmit"})
+    structured(context, tool_input={**RESPONSE, "outcome": "unknown"})
+    assert stop_check.check(context, event)["decision"] == "block"
+    structured(context, agent_id="subagent")
+    assert not json.loads(context.read_text())["response_ready"]
+    structured(context)
+    stop_check.check(context, {"hook_event_name": "UserPromptSubmit", "agent_id": "subagent"})
+    stop_check.check(context, {"hook_event_name": "PostToolUse", "agent_id": "subagent"})
+    assert json.loads(context.read_text())["response_ready"]
+
+
+def test_semantic_continuation_requires_updated_structured_answer(tmp_path, monkeypatch):
+    context, event, _ = setup(tmp_path)
+    monkeypatch.setattr(
+        stop_check.subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            args[0], 0, json.dumps({"structured_output": {"ok": False, "reason": "Run tests"}})
+        ),
+    )
+    del event["last_assistant_message"]  # Tool-only replies can omit this field.
+    assert stop_check.check(context, event)["reason"] == "Run tests"
+    assert "StructuredOutput" in stop_check.check(context, event)["reason"]

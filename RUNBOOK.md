@@ -65,6 +65,11 @@ writes the response, fallback summary and outcome together; there is no separate
 call. The Stop checker remains enabled.
 An empty successful CLI trailer preserves the preceding structured answer. Further agent/user
 messages invalidate that answer until a new result arrives; malformed responses and errors still fail.
+The worker's [managed hook](mobile_dev/stop_check.py) allows idle waits for background work and
+scheduled wakeups, then requests missing structured output inside the same coding conversation.
+Look for `structured response required` or `response-format limit reached` in local execution logs.
+Final schema validation still applies after exhausted corrections or unavailable hooks. Updating
+this guard requires worker bundles; the coordinator API and checker instructions are unchanged.
 
 1. Choose **Pause worker** beside its status in `/admin`, or use
    `POST /api/workers/WORKER/drain`, body `{"draining":true}`.

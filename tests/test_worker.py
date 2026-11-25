@@ -741,7 +741,13 @@ def test_claude_auto_mode_resume_and_discovered_skill(
             hook_settings = json.loads(
                 (Path(kwargs["env"]["CLAUDE_CONFIG_DIR"]) / "settings.json").read_text()
             )
-            assert set(hook_settings["hooks"]) == {"Stop"}
+            assert set(hook_settings["hooks"]) == {
+                "Stop",
+                "UserPromptSubmit",
+                "PostToolUse",
+                "PostToolUseFailure",
+                "PostToolBatch",
+            }
             hook_context = json.loads(
                 (Path(kwargs["env"]["GH_CONFIG_DIR"]).parent / "stop-check.json").read_text()
             )

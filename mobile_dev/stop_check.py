@@ -1,4 +1,4 @@
-"""Managed Stop hook: bounded current-turn evidence and a tool-free Haiku check."""
+"""Managed response-format guard and bounded, tool-free Haiku continuation check."""
 
 import collections
 import json
@@ -10,7 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from mobile_dev import private_files
+from mobile_dev import agent_response, private_files
 
 SCHEMA = {
     "type": "object",
@@ -19,6 +19,7 @@ SCHEMA = {
     "additionalProperties": False,
 }
 MAX_BLOCKS = 2
+MAX_RESPONSE_BLOCKS = 2
 MAX_EVIDENCE = 100000
 
 
@@ -47,7 +48,14 @@ def install(config, directory, assignment, checker, *, token):
         json.dumps(
             {
                 "hooks": {
-                    "Stop": [{"hooks": [{"type": "command", "command": command, "timeout": 65}]}]
+                    name: [{"hooks": [{"type": "command", "command": command, "timeout": 65}]}]
+                    for name in (
+                        "UserPromptSubmit",
+                        "PostToolUse",
+                        "PostToolUseFailure",
+                        "PostToolBatch",
+                        "Stop",
+                    )
                 }
             }
         ),
@@ -169,9 +177,76 @@ def parse(output):
 
 
 def check(context, event):
-    if event.get("hook_event_name") != "Stop":
+    # Subagents share user settings; only the main agent authors the job response.
+    if event.get("agent_id"):
         return {}
+    name = event.get("hook_event_name")
+    if name not in (
+        "UserPromptSubmit",
+        "PostToolUse",
+        "PostToolUseFailure",
+        "PostToolBatch",
+        "Stop",
+    ):
+        return {}
+    # Tool hooks can run concurrently for a parallel tool batch.
+    with private_files.private_lock(context.parent):
+        return check_event(context, event, name)
+
+
+def check_event(context, event, name):
     state = json.loads(private_files.read_private(context))
+    if name == "UserPromptSubmit":
+        # Scheduled wakeups submit a new prompt too. Never accept an earlier turn's answer.
+        state.update(response_ready=False, response_blocks=0)
+    elif name in ("PostToolUse", "PostToolUseFailure"):
+        state["response_ready"] = False
+        state.pop("response_tool_use_id", None)
+        if name == "PostToolUse" and event.get("tool_name") == "StructuredOutput":
+            try:
+                agent_response.AgentResponse.model_validate(event.get("tool_input"))
+            except ValueError:
+                pass
+            else:
+                state["response_tool_use_id"] = event.get("tool_use_id")
+    elif name == "PostToolBatch":
+        # Per-tool hooks race within a parallel batch. Only the completed batch can prove
+        # that a successfully validated StructuredOutput was the sole final tool call.
+        calls = event.get("tool_calls", [])
+        response_id = state.pop("response_tool_use_id", None)
+        state["response_ready"] = bool(
+            response_id
+            and len(calls) == 1
+            and calls[0].get("tool_name") == "StructuredOutput"
+            and calls[0].get("tool_use_id") == response_id
+        )
+    else:
+        return check_stop(context, event, state)
+    private_files.save_private(context, json.dumps(state), replace=True)
+    return {}
+
+
+def check_stop(context, event, state):
+    # Let Claude go idle: pending tasks and cron wakeups need the turn to end before firing.
+    if event.get("background_tasks") or event.get("session_crons"):
+        # Task notifications can resume without UserPromptSubmit. Discard the interim answer
+        # and give the resumed turn its own correction budget before yielding.
+        state.update(response_ready=False, response_blocks=0)
+        private_files.save_private(context, json.dumps(state), replace=True)
+        return {}
+    if not state.get("response_ready", False):
+        blocks = state.get("response_blocks", 0)
+        if blocks >= MAX_RESPONSE_BLOCKS:
+            # The worker still rejects an invalid final result; do not replay the coding job.
+            print("mobile-dev stop check: response-format limit reached", file=sys.stderr)
+            return {}
+        state["response_blocks"] = blocks + 1
+        private_files.save_private(context, json.dumps(state), replace=True)
+        print("mobile-dev stop check: structured response required", file=sys.stderr)
+        return {
+            "decision": "block",
+            "reason": "Call StructuredOutput with your latest answer using the supplied schema.",
+        }
     if state["blocks"] >= MAX_BLOCKS:
         print("mobile-dev stop check: continuation limit reached", file=sys.stderr)
         return {}
@@ -181,7 +256,7 @@ def check(context, event):
             {
                 "assignment": state["assignment"],
                 "transcript": transcript,
-                "proposed_response": event["last_assistant_message"],
+                "proposed_response": event.get("last_assistant_message", ""),
             }
         )
     )
@@ -210,6 +285,7 @@ def check(context, event):
     decision = parse(result.stdout)
     if decision:
         state["blocks"] += 1
+        state["response_ready"] = False
         private_files.save_private(context, json.dumps(state), replace=True)
     print("mobile-dev stop check: " + ("continue" if decision else "allow"), file=sys.stderr)
     return decision
