@@ -22,6 +22,7 @@ Active work refreshes automatically; use **Refresh** when idle and **Load older*
 - [Provider apps](#provider-apps)
 - [Repository and Mac setup](#repository-and-mac-setup)
 - [Local development and validation](#local-development-and-validation)
+- [Continuous integration](#continuous-integration)
 - [Source references](#source-references)
 
 ## Trust boundary
@@ -310,3 +311,17 @@ deployment before expanding access.
   [task_results.py](mobile_dev/task_results.py): shared provider presentation;
   [slack_replies.py](mobile_dev/slack_replies.py) and
   [linear_replies.py](mobile_dev/linear_replies.py): delivery.
+
+## Continuous integration
+
+The repository workflow runs the provider SDK build/tests, Python formatting, linting and type
+checks, and the PostgreSQL-backed suite with the official Pub/Sub emulator. A separate matrix
+job builds the coordinator image and exercises packaged startup, recovery and sustained runtime
+acceptance. Native simulator/audio acceptance remains an explicit Mac-side check. The secret-scanner
+configuration keeps the default rules and exempts only literal non-functional mock-token values.
+
+Fresh worker installations keep the configured target application's checkout under the managed
+installation's `repository/` directory. Native helpers use project-specific `dev.tenxeng.10xEng.*`
+identifiers. Reusing an existing installation requires a separate migration of its checkout path
+and native identities. Preserve its private state and session ownership until that migration is
+verified; the source extraction does not move running installations.

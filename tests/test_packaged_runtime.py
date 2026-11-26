@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import sys
 import time
 import uuid
 from pathlib import Path
@@ -99,6 +100,8 @@ def test_cloud_run_image_default_command_and_persisted_controls(database_url):
             "--tmpfs",
             "/tmp:rw,exec,size=64m,mode=1777",
         ]
+        if sys.platform.startswith("linux"):
+            args.extend(["--add-host", "host.docker.internal:host-gateway"])
         environment = {
             "MOBILE_DEV_DATABASE_URL": make_conninfo(**values),
             "UV_CACHE_DIR": "/tmp/uv-cache",
@@ -165,6 +168,8 @@ def test_packaged_notification_consumer_runs_with_api_and_stops_on_sigterm(datab
         return result.stdout.strip()
 
     arguments = ["run", "--detach", "--pull=never", "--name", name, "--publish", "127.0.0.1::8765"]
+    if sys.platform.startswith("linux"):
+        arguments += ["--add-host", "host.docker.internal:host-gateway"]
     for key, value in environment.items():
         arguments += ["--env", key + "=" + value]
     try:

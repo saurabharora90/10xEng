@@ -24,3 +24,15 @@ configuration and runtime details.
   protect pending recordings and active state from cleanup. Leave unrelated host services alone.
 - Keep tool pins and verified digests consistent across bootstrap and runtime checks. Update
   operator docs only when setup or recovery actions change.
+
+## Python development
+
+- Use Python 3.13 through `uv`; run scripts and tools with `uv run`.
+- Follow the Google Python Style Guide with a 100-column line limit. Keep imports at module
+  scope unless an optional or expensive dependency needs a documented startup exception.
+  Resolve circular dependencies by restructuring the modules.
+- Follow the README's local validation commands. The test suite uses disposable PostgreSQL
+  schemas; the official Pub/Sub emulator and packaged-image checks provide integration coverage.
+- Keep credentials, runtime state, recordings and private deployment manifests outside Git.
+  Cloud data writes require explicit authorization; an authorized deployment may use its
+  documented deployment helpers.

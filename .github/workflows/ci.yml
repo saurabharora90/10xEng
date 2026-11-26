@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, packaged]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: integration-test
+          POSTGRES_DB: tenxeng_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tenxeng_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      MOBILE_DEV_TEST_DATABASE_URL: postgresql://postgres:integration-test@127.0.0.1:5432/tenxeng_test
+      MOBILE_DEV_TEST_PUBSUB_EMULATOR: 127.0.0.1:8085
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.14.0
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: 0.13.6
+          enable-cache: true
+      - name: Install dependencies
+        run: |
+          uv python install 3.13
+          uv sync --frozen --python 3.13
+          npm --prefix provider-sdk ci --ignore-scripts
+          npm --prefix provider-sdk test
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
+      - name: Start official Pub/Sub emulator
+        run: >-
+          docker run --detach --name tenxeng-pubsub --publish 8085:8085
+          gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+          gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=mobile-dev-local
+      - name: Check Python
+        if: matrix.suite == 'unit'
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run pyright --project pyproject.toml mobile_dev local_driver
+      - name: Run Python suite
+        if: matrix.suite == 'unit'
+        run: >-
+          uv run pytest -q --ignore=tests/test_compose_dispatch.py
+          --ignore=tests/test_packaged_runtime.py
+      - name: Build coordinator image
+        if: matrix.suite == 'packaged'
+        run: ./build-image.sh tenxeng:ci
+      - name: Run packaged acceptance
+        if: matrix.suite == 'packaged'
+        env:
+          MOBILE_DEV_TEST_DOCKER_IMAGE: tenxeng:ci
+          MOBILE_DEV_TEST_SUSTAINED_SECONDS: 180
+          MOBILE_DEV_TEST_RESOURCE_BLOCKER_SECONDS: 70
+          MOBILE_DEV_TEST_RUNTIME_BLOCKER: 1
+        run: uv run pytest -q tests/test_compose_dispatch.py tests/test_packaged_runtime.py

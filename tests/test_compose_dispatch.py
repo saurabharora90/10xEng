@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import sys
 import time
 import uuid
 from pathlib import Path
@@ -43,6 +44,8 @@ def test_compose_coordinator_publishes_and_recovers_after_restart(tmp_path, data
         service["env_file"] = [str(environment_file)]
         service["image"] = image
         service["restart"] = "no"
+        if sys.platform.startswith("linux"):
+            service["extra_hosts"] = ["host.docker.internal:host-gateway"]
         service["tmpfs"] = ["/data:rw,uid=10001,gid=10001,mode=700,size=64m"]
         service["environment"]["MOBILE_DEV_DATABASE_URL"] = make_conninfo(**values)
         service["environment"]["PGAPPNAME"] = "mobile-dev-acceptance-" + name

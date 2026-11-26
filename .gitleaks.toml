@@ -1,0 +1,8 @@
+title = "10xEng secret scanning"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Literal non-functional Google-token values used by mocked provider calls"
+regexes = ['''^ya29\.synthetic(?:-job)?$''']
