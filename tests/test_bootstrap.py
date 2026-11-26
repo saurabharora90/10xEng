@@ -26,6 +26,7 @@ from mobile_dev import (
     dispatch,
     installed_worker,
     private_files,
+    repository_config,
     server,
     worker_instances,
 )
@@ -329,7 +330,10 @@ def installer(tmp_path, monkeypatch):
             assert "GOOGLE_APPLICATION_CREDENTIALS" not in options["env"]
             assert "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE" not in options["env"]
             assert "MOBILE_DEV_UI_TOKEN" not in options["env"]
-            directory = root / "repository/mobile-app/scripts"
+            assert argv[argv.index("--repo") + 1] == str(
+                repository_config.load().checkout_path(root)
+            )
+            directory = repository_config.load().checkout_path(root) / "mobile-app/scripts"
             directory.mkdir(parents=True, exist_ok=True)
             (directory / "fetch_framework.sh").touch()
         elif name == "git":
@@ -493,7 +497,7 @@ def test_install_rerun_update_failure_and_rollback_preserve_work(installer):
     assert state["loaded"]
     history = root / "state/history.txt"
     history.write_text("unfinished session")
-    work = root / "repository/work.txt"
+    work = repository_config.load().checkout_path(root) / "work.txt"
     work.write_text("unfinished source")
     credential = Path(profile["worker_token_file"]).read_text()
     assert instance.install(profile)["release"] == first["release"]
@@ -523,11 +527,11 @@ def test_install_rerun_update_failure_and_rollback_preserve_work(installer):
     assert state["loaded"]
     assert history.read_text() == "unfinished session"
     assert work.read_text() == "unfinished source"
-    plist = Path.home() / "Library/LaunchAgents/dev.tenxeng.10xEng.mac-test.plist"
+    plist = Path.home() / "Library/LaunchAgents/dev.bongballe.10xEng.mac-test.plist"
     assert plist.stat().st_mode & 0o777 == 0o600
     assert credential.strip() not in plist.read_text()
     assert "MOBILE_DEV_UI_TOKEN" not in plist.read_text()
-    cleanup = plist.with_name("dev.tenxeng.10xEng.mac-test.log-retention.plist")
+    cleanup = plist.with_name("dev.bongballe.10xEng.mac-test.log-retention.plist")
     policy = plistlib.loads(cleanup.read_bytes())
     assert policy["StartInterval"] == 86400 and policy["RunAtLoad"] is True
     assert policy["ProgramArguments"][-4:] == [
@@ -614,7 +618,12 @@ def test_archive_filter_and_checksum_reject_untrusted_payloads(installer, tmp_pa
     assert not (tmp_path / "outside").exists()
 
 
-def test_installed_launcher_passes_only_its_worker_credential(tmp_path, monkeypatch):
+@pytest.mark.parametrize("repository", ["example/mobile-app", "another-team/another.app"])
+def test_installed_launcher_passes_only_its_worker_credential(tmp_path, monkeypatch, repository):
+    config = repository_config.RepositoryConfig(
+        repository, "main", "10xEng[bot]", "10xEng[bot]", "bot@example.com"
+    )
+    monkeypatch.setattr(repository_config, "load", lambda: config)
     root, release = tmp_path / "root", tmp_path / "root/releases/abcdef"
     release.mkdir(parents=True, mode=0o700)
     (root / "current").symlink_to(release)
@@ -654,6 +663,7 @@ def test_installed_launcher_passes_only_its_worker_credential(tmp_path, monkeypa
     assert "MOBILE_DEV_WORKER_TOKEN" not in env
     assert env["MOBILE_DEV_WORKER_TOKEN_FILE"] == expected_token
     assert argv[argv.index("--server") + 1] == expected_server
+    assert argv[argv.index("--repo") + 1] == str(repository_config.load().checkout_path(root))
     assert "MOBILE_DEV_UI_TOKEN" not in env
     assert env["CLOUDSDK_CONFIG"] == str(root / "state/gcloud")
     assert env["PYTHONUNBUFFERED"] == "1"
@@ -673,7 +683,7 @@ def test_cleanup_schedule_installs_without_worker_and_survives_rollback(installe
     instance.rollback()
     assert (instance.root / "current").resolve().name == first["release"]
     assert state["cleanup_loaded"] and state["loaded"]
-    cleanup = Path.home() / "Library/LaunchAgents/dev.tenxeng.10xEng.mac-test.log-retention.plist"
+    cleanup = Path.home() / "Library/LaunchAgents/dev.bongballe.10xEng.mac-test.log-retention.plist"
     assert plistlib.loads(cleanup.read_bytes())["ProgramArguments"][-2:] == [
         "--log-directory",
         str(instance.root / "logs"),

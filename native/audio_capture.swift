@@ -129,7 +129,7 @@ func sources(_ simulator: String, manager: ProcessIdentity) -> [ProcessIdentity]
 
 final class Output {
     private let lock = NSLock()
-    private let queue = DispatchQueue(label: "dev.tenxeng.10xEng.audio-output")
+    private let queue = DispatchQueue(label: "dev.bongballe.10xEng.audio-output")
     private var pending = 0
 
     func send(_ packet: Data) {
@@ -206,7 +206,7 @@ final class Capture {
         checked(AudioHardwareCreateAggregateDevice(composition as CFDictionary, &aggregate), "private aggregate")
         let rate = UInt32(format.mSampleRate)
         let channels = Int(format.mChannelsPerFrame)
-        checked(AudioDeviceCreateIOProcIDWithBlock(&io, aggregate, DispatchQueue(label: "dev.tenxeng.10xEng.audio-input")) {
+        checked(AudioDeviceCreateIOProcIDWithBlock(&io, aggregate, DispatchQueue(label: "dev.bongballe.10xEng.audio-input")) {
             _, input, _, _, _ in
             // Recheck process start times before every output; never follow a reused PID.
             guard manager.stillAlive && identities.allSatisfy({ $0.stillAlive }) else { return }

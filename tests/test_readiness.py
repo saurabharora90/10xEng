@@ -90,7 +90,7 @@ def test_default_readiness_is_native_only_with_no_repository_or_cloud_access(set
     report = readiness.verify(bootstrap)
     assert report == dict.fromkeys(("build", "launch", "video", "touch", "keyboard", "audio"), True)
     assert requests == []
-    assert not (bootstrap.root / "repository").exists()
+    assert not (bootstrap.root / "example").exists()
     assert all(argv[:2] == ["xcrun", "simctl"] for argv, _ in calls)
     launches = [argv for argv, _ in calls if argv[:3] == ["xcrun", "simctl", "launch"]]
     assert launches == [["xcrun", "simctl", "launch", simulator, readiness.FIXTURE_BUNDLE]]

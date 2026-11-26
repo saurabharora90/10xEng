@@ -9,7 +9,7 @@ import subprocess
 import uuid
 from pathlib import Path
 
-from mobile_dev import runtime_logs, skills, storage
+from mobile_dev import repository_config, runtime_logs, skills, storage
 from mobile_dev.bootstrap import runtime_environment
 from mobile_dev.private_files import read_private
 
@@ -71,7 +71,7 @@ def main():
         "-m",
         "mobile_dev.worker",
         "--repo",
-        str(root / "repository"),
+        str(repository_config.load().checkout_path(root)),
         "--bootstrap",
         "--server",
         profile["server"],

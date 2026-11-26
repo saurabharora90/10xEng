@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>dev.tenxeng.10xEng.audio-capture</string>
+<key>CFBundleIdentifier</key><string>dev.bongballe.10xEng.audio-capture</string>
 <key>CFBundleName</key><string>10XEng Simulator Audio</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>NSAudioCaptureUsageDescription</key><string>Stream audio from the assigned development simulator to its authenticated preview.</string>

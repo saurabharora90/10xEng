@@ -227,7 +227,11 @@ Deploy the coordinator before distributing bundles that use its setup API.
    the worker **Ready** and enables tasks. A failure leaves it paused and reports the failing
    step; rerun the same command after resolving the error.
 
-Workers install under `~/10XEng` and use `dev.tenxeng.10xEng.*` native and service identifiers.
+Workers install under `~/10XEng`. The target repository is cloned to
+`<installation-root>/<owner>/<repository>`: for example, `example/mobile-app` uses
+`~/10XEng/example/mobile-app`. Bootstrap, repository setup, and worker startup derive this path
+from `repository-config.json`.
+
 `profile.json` in that installation is the saved configuration for subsequent installs. Every
 successful install saves its complete profile there, including repository setup and environment
 settings. Keep approved media outside the checkout and configure its path explicitly in
@@ -241,7 +245,7 @@ additional `required_skills` must exist in the user's configured skills library.
 Rendering coordination is optional: leave `render_admission.activity_file` null unless a compatible
 reporter is deployed and validated. A liveness report alone does not establish idle capacity.
 
-For a standalone release, distribute the coordinator image and a checksum-verified worker archive.
+For a release, distribute the coordinator image and a checksum-verified worker archive.
 A generic worker archive can be made without `--defaults`; before installing it, operators configure
 its `repository-config.json` and copy `bootstrap-defaults.example.json` to `bootstrap-defaults.json`
 with their coordinator address. Include both example files in the release distribution.
@@ -319,9 +323,3 @@ checks, and the PostgreSQL-backed suite with the official Pub/Sub emulator. A se
 job builds the coordinator image and exercises packaged startup, recovery and sustained runtime
 acceptance. Native simulator/audio acceptance remains an explicit Mac-side check. The secret-scanner
 configuration keeps the default rules and exempts only literal non-functional mock-token values.
-
-Fresh worker installations keep the configured target application's checkout under the managed
-installation's `repository/` directory. Native helpers use project-specific `dev.tenxeng.10xEng.*`
-identifiers. Reusing an existing installation requires a separate migration of its checkout path
-and native identities. Preserve its private state and session ownership until that migration is
-verified; the source extraction does not move running installations.

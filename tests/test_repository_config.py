@@ -22,6 +22,12 @@ def alternate():
     )
 
 
+def test_checkout_path_uses_configured_owner_and_repository(tmp_path):
+    config = alternate()
+    assert config.checkout_path(tmp_path) == tmp_path / "example-team/mobile.app"
+    assert repository_config.load().checkout_path(tmp_path) == tmp_path / "example/mobile-app"
+
+
 def test_runtime_config_override_and_explicit_path_precedence(tmp_path, monkeypatch):
     path = tmp_path / "deployment.json"
     config = alternate()

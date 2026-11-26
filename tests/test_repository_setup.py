@@ -16,9 +16,13 @@ from mobile_dev import bootstrap, repository_config, repository_setup
 
 
 @pytest.fixture
-def source(tmp_path):
+def source(tmp_path, monkeypatch):
+    config = repository_config.RepositoryConfig(
+        "another-team/sample-app", "stable", "sample-bot[bot]", "Sample Bot", "bot@example.com"
+    )
+    monkeypatch.setattr(repository_config, "load", lambda: config)
     root = tmp_path / "install"
-    repo = root / "repository"
+    repo = config.checkout_path(root)
     repo.mkdir(parents=True)
 
     def git(*args):
@@ -86,13 +90,7 @@ def source(tmp_path):
     )
 
 
-def test_second_repository_preparation_uses_configured_commit_and_preserves_edits(
-    source, tmp_path, monkeypatch
-):
-    config = repository_config.RepositoryConfig(
-        "another-team/sample-app", "stable", "sample-bot[bot]", "Sample Bot", "bot@example.com"
-    )
-    monkeypatch.setattr(repository_config, "load", lambda: config)
+def test_second_repository_preparation_uses_configured_commit_and_preserves_edits(source, tmp_path):
     profile = profile_file(tmp_path, source.root)
     values = json.loads(profile.read_text())
     values.update(
@@ -111,7 +109,7 @@ def test_second_repository_preparation_uses_configured_commit_and_preserves_edit
     assert source.git("status", "--porcelain") == before
     assert source.git("rev-parse", "HEAD") == source.first
     assert not (source.repo / "mobile-app").exists()
-    assert {path.name for path in source.root.iterdir()} == {"repository", "cache"}
+    assert {path.name for path in source.root.iterdir()} == {"another-team", "cache"}
 
 
 def test_empty_preparation_needs_no_source_checkout(tmp_path):
@@ -299,4 +297,4 @@ def test_failed_preparation_does_not_run_unverified_input_or_modify_checkout(sou
         source.instance.prepare_repository()
     assert source.git("status", "--porcelain") == before
     assert not (source.root / "cache").exists()
-    assert {path.name for path in source.root.iterdir()} == {"repository"}
+    assert {path.name for path in source.root.iterdir()} == {"another-team"}

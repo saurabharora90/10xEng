@@ -15,7 +15,7 @@ from test_dispatch_pubsub import emulator as emulator
 
 from mobile_dev import slack_replies, store
 
-LABEL = "dev.tenxeng.10xEng.image-test"
+LABEL = "dev.bongballe.10xEng.image-test"
 PROBE = Path(__file__).with_name("packaged_runtime_probe.py").read_text()
 
 

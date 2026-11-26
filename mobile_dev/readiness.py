@@ -19,7 +19,7 @@ from pathlib import Path
 
 from mobile_dev import cloud_read, private_files
 
-FIXTURE_BUNDLE = "dev.tenxeng.10xEng.readiness"
+FIXTURE_BUNDLE = "dev.bongballe.10xEng.readiness"
 CHECKS = ("build", "launch", "video", "touch", "keyboard", "audio")
 
 
@@ -156,7 +156,7 @@ def build_fixture(bootstrap, directory):
 def managed_native(bootstrap, simulator, name, container, directory):
     """Use the same Python executable and GUI launch context as the installed worker."""
     label = (
-        "dev.tenxeng.10xEng.readiness."
+        "dev.bongballe.10xEng.readiness."
         + hashlib.sha256(str(bootstrap.root).encode()).hexdigest()[:16]
     )
     plist = directory / "native-check.plist"

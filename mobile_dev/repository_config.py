@@ -44,6 +44,10 @@ class RepositoryConfig:
         ):
             raise ValueError("Invalid publishing commit identity")
 
+    def checkout_path(self, root):
+        """Place the configured target checkout under its GitHub owner and name."""
+        return Path(root) / self.owner / self.name
+
     def branch(self, session):
         if not isinstance(session, str) or not re.fullmatch(r"[a-f0-9]{32}", session):
             raise ValueError("Invalid session")

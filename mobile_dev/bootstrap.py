@@ -634,7 +634,7 @@ class Bootstrap:
         inputs = repository_setup.files(self.profile.get("repository_setup"))
         if not inputs:
             return
-        repo = self.root / "repository"
+        repo = repository_config.load().checkout_path(self.root)
         revision = self.run(
             ["git", "-C", repo, "rev-parse", "--verify", self.profile["source_ref"] + "^{commit}"]
         )
@@ -795,7 +795,7 @@ class Bootstrap:
             self.run(["xcrun", "metal", "--version"])
 
     def label(self):
-        return "dev.tenxeng.10xEng." + self.profile["worker"]
+        return "dev.bongballe.10xEng." + self.profile["worker"]
 
     def service(self):
         return f"gui/{os.getuid()}/{self.label()}"
@@ -1208,7 +1208,7 @@ class Bootstrap:
                     "-m",
                     "mobile_dev.git_access",
                     "--repo",
-                    self.root / "repository",
+                    repository_config.load().checkout_path(self.root),
                     "--server",
                     profile["server"],
                 ],
@@ -1364,7 +1364,7 @@ def main():
                         else "Still paused, not accepting tasks."
                     )
                 )
-                print(f"Repository: {bootstrap.root / 'repository'}")
+                print(f"Repository: {repository_config.load().checkout_path(bootstrap.root)}")
                 if args.config is not None:
                     print(
                         "Complete any setup needed for your development environment, such as repository tools, commit hooks or dependencies."

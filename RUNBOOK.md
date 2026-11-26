@@ -148,15 +148,7 @@ For a local outage, run `./run.sh up` with the original configuration and databa
 Never delete volumes, stamp schema versions or create an empty replacement database to recover.
 Use your deployment's backup/restore procedure. A new coordinator URL needs fresh enrollment/state.
 
-The standalone release starts at a single `0001_initial.sql` baseline. Legacy migration histories
-are incompatible and are deliberately rejected at startup. Existing deployments must use a separately
-rehearsed conversion, including the per-job requester column and historical provider attribution.
-Back up the database first, drain admission and confirm no active executions, pending artifacts or
-previews before stopping the coordinator for conversion. Verify preserved jobs, session assignments
-and enrollment before restoring admission. Keep backups, credentials and one-off conversion tooling
-outside the public repository. Historical requests whose provider records are unavailable retain the
-“Requester” fallback; do not substitute the session owner for an unknown turn author.
-Subsequent schema changes append `0002`, `0003` and so on. Keep fresh-install, upgrade,
+Schema changes append numbered SQL migrations. Keep fresh-install, upgrade,
 rollback-on-failure and newer-schema rejection tests. Schema version numbers do not establish
 worker protocol compatibility. Verify each release's coordinator and worker requirements separately.
 GitHub requests use the fixed, case-insensitive `@10xEng` trigger.
