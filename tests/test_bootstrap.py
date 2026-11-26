@@ -1086,6 +1086,8 @@ def test_full_setup_enables_only_after_observed_readiness(
 
 
 def test_paired_no_start_resumes_through_install_and_readiness(installer, monkeypatch, capsys):
+    # Native operations are mocked; exercise the Mac CLI branch on every test platform.
+    monkeypatch.setattr(bootstrap.sys, "platform", "darwin")
     instance, profile, _state, _bundle, _client = installer
     monkeypatch.setattr(bootstrap, "Bootstrap", lambda *_args: instance)
     monkeypatch.setattr(instance, "pairing_profile", lambda: profile)

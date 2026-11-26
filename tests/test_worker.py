@@ -50,6 +50,8 @@ def make_worker(tmp_path, *, worker_name="test-worker"):
         server="http://localhost:1",
         ref="HEAD",
         diagnostic_delay=0,
+        # Worker behavior tests should not depend on production-sized host disk headroom.
+        min_free_gib=1,
         worker=worker_name,
         build_and_audit_skill=skill,
         skills_directory=tmp_path / "skills",
