@@ -1451,6 +1451,8 @@ def test_worker_dependency_lock_outlives_context_until_supervised_command_stops(
 def test_blocked_worker_posts_presence_without_pulling_jobs(tmp_path, monkeypatch, reason):
     monkeypatch.setenv("MOBILE_DEV_RENDER_ACTIVITY_FILE", "")
     monkeypatch.setenv("MOBILE_DEV_MIN_AVAILABLE_MEMORY_GIB", "0")
+    identity = {"version": "v1.2.3", "commit": "a" * 40}
+    monkeypatch.setattr(worker.build_info, "current", lambda: identity)
 
     async def run():
         instance = make_worker(tmp_path)
@@ -1486,6 +1488,8 @@ def test_blocked_worker_posts_presence_without_pulling_jobs(tmp_path, monkeypatc
         with pytest.raises(asyncio.CancelledError):
             await instance.run()
         assert calls[0]["accept_jobs"] is (reason != "storage")
+        assert all(body["version"] == identity["version"] for body in calls)
+        assert all(body["commit"] == identity["commit"] for body in calls)
         if reason == "storage":
             assert "storage pressure" in calls[0]["detail"]
         else:

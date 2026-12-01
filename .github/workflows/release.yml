@@ -19,13 +19,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: 0.13.6
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_EVENT: ${{ github.event_name }}
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_BUMP: ${{ inputs.bump }}
+        run: |
+          tag="$(./scripts/resolve-release.sh)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
   validate:
+    needs: version
     uses: ./.github/workflows/ci.yml
     with:
       release-artifacts: true
+      release-version: ${{ needs.version.outputs.tag }}
 
   publish:
-    needs: validate
+    needs: [version, validate]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -47,5 +67,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_EVENT: ${{ github.event_name }}
           RELEASE_REF: ${{ github.ref }}
-          RELEASE_BUMP: ${{ inputs.bump }}
+          RELEASE_VERSION: ${{ needs.version.outputs.tag }}
         run: ./scripts/publish-release.sh dist

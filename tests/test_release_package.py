@@ -20,6 +20,38 @@ def unpack(variable, directory):
 
 def test_worker_archive_can_bootstrap_its_python_environment(tmp_path):
     unpack("MOBILE_DEV_TEST_WORKER_ARCHIVE", tmp_path)
+    identity = json.loads((tmp_path / "mobile_dev/build-info.json").read_text())
+    assert identity["version"] == os.environ.get("TENXENG_BUILD_VERSION", "development")
+    assert re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", identity["commit"])
+    image = os.environ.get("MOBILE_DEV_TEST_DOCKER_IMAGE")
+    if image:
+        result = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--entrypoint",
+                "/app/.venv/bin/python",
+                image,
+                "-c",
+                "import json; from mobile_dev import build_info; print(json.dumps(build_info.current()))",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=45,
+            check=True,
+        )
+        assert json.loads(result.stdout) == identity
+        labels = subprocess.run(
+            ["docker", "image", "inspect", image, "--format", "{{json .Config.Labels}}"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=True,
+        )
+        labels = json.loads(labels.stdout)
+        assert labels["org.opencontainers.image.version"] == identity["version"]
+        assert labels["org.opencontainers.image.revision"] == identity["commit"]
     assert not (tmp_path / "bootstrap-defaults.json").exists()
     assert (
         json.loads((tmp_path / "repository-config.json").read_text())["repository"]

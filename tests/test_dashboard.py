@@ -68,9 +68,10 @@ def test_dashboard_renders_canonical_markdown_and_removes_active_content(tmp_pat
         "events": [
             {"id": 1, "session": session, "job": job, "at": 1, "message": "[activity] Reading data"}
         ],
-        "workers": [],
+        "coordinator": {"version": "v1.2.3", "commit": "a" * 40},
+        "workers": [{"id": "mac", "version": "v1.2.2", "commit": "b" * 40}, {"id": "old"}],
     }
-    page = (static / "index.html").read_text()
+    page = (static / "index.html").read_text().replace('data-page="preview"', 'data-page="admin"')
     for asset in ("style.css", "live.js", "marked.umd.js", "purify.min.js", "app.js"):
         page = page.replace("/static/" + asset, (static / asset).as_uri())
     fixture = json.dumps(snapshot).replace("<", "\\u003c")
@@ -87,6 +88,8 @@ def test_dashboard_renders_canonical_markdown_and_removes_active_content(tmp_pat
 window.addEventListener('load',()=>setTimeout(()=>{
   const answer=document.querySelector('.response-content');
   const result={
+    coordinator:document.querySelector('#coordinator-version')?.textContent,
+    versions:Array.from(document.querySelectorAll('.worker-build'),el=>el.textContent),
     visible:Boolean(answer && !answer.closest('details')),
     table:answer?.querySelector('tbody td')?.textContent,
     code:answer?.querySelector('pre code')?.textContent,
@@ -135,6 +138,8 @@ window.addEventListener('load',()=>setTimeout(()=>{
     checks = json.loads(html.unescape(match[1]))
     assert checks.pop("requester").startswith("Alex <img onerror=unsafe>via Slack")
     assert checks == {
+        "coordinator": "Coordinator v1.2.3 · aaaaaaaa",
+        "versions": ["Worker v1.2.2 · bbbbbbbb", "Worker version unknown"],
         "visible": True,
         "table": "Android",
         "code": "print('<safe>')\n",

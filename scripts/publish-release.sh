@@ -3,16 +3,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 output="${1:?Supply the tested artifact directory}"
 : "${GITHUB_REPOSITORY:?}" "${GITHUB_SHA:?}" "${GH_TOKEN:?}"
-test "$(cat "$output/source-commit.txt")" = "$GITHUB_SHA"
-if [[ "$RELEASE_EVENT" == push && "$RELEASE_REF" == refs/tags/* ]]; then
-  tag="$(uv run --no-project python scripts/release_version.py --tag "${RELEASE_REF#refs/tags/}")"
+tag="$(uv run --no-project python scripts/release_version.py --tag "$RELEASE_VERSION")"
+test "$(jq -r .commit "$output/build-info.json")" = "$GITHUB_SHA"
+test "$(jq -r .version "$output/build-info.json")" = "$tag"
+if [[ "$RELEASE_EVENT" == push && "$RELEASE_REF" == "refs/tags/$tag" ]]; then
   test "$(git rev-parse "$tag^{commit}")" = "$GITHUB_SHA"
   verify_tag=1
 elif [[ "$RELEASE_EVENT" == workflow_dispatch && "$RELEASE_REF" == refs/heads/main ]]; then
-  gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
-    --limit 1000 --json tagName > "$output/releases.json"
-  tag="$(uv run --no-project python scripts/release_version.py --bump "$RELEASE_BUMP" < "$output/releases.json")"
-  # Do not attach a new release to an unpublished tag from a previous attempt.
   existing="$(git ls-remote --tags origin "refs/tags/$tag")"
   test -z "$existing"
   verify_tag=0

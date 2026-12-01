@@ -280,6 +280,10 @@ function updateDetail(jobs) {
     worker ? (Date.now()/1000-worker.seen<20 ? 'Worker online' : 'Worker heartbeat delayed') : null].filter(Boolean).join(' · ');
   document.querySelectorAll('.cancel').forEach(b => b.onclick=async()=>{try{await api(`/api/jobs/${b.dataset.id}/cancel`,{});await refresh();}catch(e){error(e);}});
 }
+function buildLabel(info) {
+  if (!info?.version || info.version==='unknown') return 'version unknown';
+  return String(info.version)+(info.commit?' · '+String(info.commit).slice(0,8):'');
+}
 function renderWorkers() {
   if (!adminPage) { $('workers').innerHTML=''; return; }
   // Polling must not remove focus or discard a name while an administrator types.
@@ -292,7 +296,7 @@ function renderWorkers() {
     const unavailable=w.revoked || !w.registered || (w.setup && w.setup.status!=='ready');
     const admission=unavailable ? 'Unavailable' : w.draining ? 'Paused' : online ? 'Accepting new tasks' : 'Waiting for heartbeat';
     const setup=w.setup?`<details id="setup-${esc(w.id)}" class="worker-setup"><summary class="${w.setup.status==='ready'?'setup-ready':''}">${w.setup.status==='ready'?'Setup verified':w.setup.status==='failed'?'Setup failed':'Setting up'}</summary><p class="muted">${esc(w.setup.stage)}${w.setup.detail?`<br>${esc(w.setup.detail)}`:''}</p></details>`:'<p class="muted worker-setup">Setup not reported</p>';
-    return `<div class="worker"><strong>${esc(w.id)}</strong><span class="worker-status-row"><span class="muted"><span class="worker-status-dot ${online?'online':'offline'}" aria-hidden="true"></span>${online?'Online':'Offline'}</span><button class="secondary worker-toggle" data-worker="${esc(w.id)}" ${unavailable || workerUpdates.has(w.id)?'disabled':''}>${workerUpdates.has(w.id)?'Updating…':w.draining?'Enable worker':'Pause worker'}</button></span><span class="muted">${w.revoked?'Credential revoked':!w.registered?'Not registered':admission}${w.draining && active?' · current tasks continue':''}</span>${setup}<span class="muted worker-jobs">Jobs: ${jobs.length} total · ${active} active</span></div>`;
+    return `<div class="worker"><strong>${esc(w.id)}</strong><span class="muted worker-build">Worker ${esc(buildLabel(w))}</span><span class="worker-status-row"><span class="muted"><span class="worker-status-dot ${online?'online':'offline'}" aria-hidden="true"></span>${online?'Online':'Offline'}</span><button class="secondary worker-toggle" data-worker="${esc(w.id)}" ${unavailable || workerUpdates.has(w.id)?'disabled':''}>${workerUpdates.has(w.id)?'Updating…':w.draining?'Enable worker':'Pause worker'}</button></span><span class="muted">${w.revoked?'Credential revoked':!w.registered?'Not registered':admission}${w.draining && active?' · current tasks continue':''}</span>${setup}<span class="muted worker-jobs">Jobs: ${jobs.length} total · ${active} active</span></div>`;
   }).join(''):pending?'':'<p class="muted">No worker registered yet</p>');
   if (workerHtml===renderedWorkers) return;
   const expanded=[...document.querySelectorAll('#workers details[open]')].map(node=>node.id);
@@ -366,6 +370,8 @@ async function refreshState(force=false) {
     document.querySelector('.sessions').hidden = !admin;
     document.querySelector('h1').textContent = admin ? 'Sessions and simulator previews' : 'Task session';
     $('intro').textContent = admin ? 'Follow task status, read results, and interact with your app.' : 'Follow task progress and interact with your app.';
+    $('coordinator-version').hidden=!admin;
+    $('coordinator-version').textContent='Coordinator '+buildLabel(state.coordinator);
     if (!admin && !selected && !pendingSource) {
       preview?.stop(); preview=null;
       $('detail').textContent='Open the session link from your task conversation to follow its progress.';

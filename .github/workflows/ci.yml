@@ -10,6 +10,9 @@ on:
       release-artifacts:
         type: boolean
         default: false
+      release-version:
+        type: string
+        default: development
 
 permissions:
   contents: read
@@ -39,6 +42,7 @@ jobs:
           --health-cmd "pg_isready -U postgres -d tenxeng_test"
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
+      TENXENG_BUILD_VERSION: ${{ inputs.release-version || 'development' }}
       MOBILE_DEV_TEST_DATABASE_URL: postgresql://postgres:integration-test@127.0.0.1:5432/tenxeng_test
       MOBILE_DEV_TEST_PUBSUB_EMULATOR: 127.0.0.1:8085
     steps:

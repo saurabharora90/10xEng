@@ -21,6 +21,7 @@ from pathlib import Path
 import httpx
 
 from mobile_dev import (
+    build_info,
     device_credentials,
     device_enrollment,
     git_access,
@@ -196,13 +197,18 @@ def package_files(source):
             if item.is_symlink():
                 raise RuntimeError("Worker package cannot contain source symlinks")
             if item.is_file():
-                if name == "mobile_dev" and item.suffix not in (
-                    ".py",
-                    ".sql",
-                    ".md",
-                    ".html",
-                    ".css",
-                    ".js",
+                if (
+                    name == "mobile_dev"
+                    and item != source / "mobile_dev/build-info.json"
+                    and item.suffix
+                    not in (
+                        ".py",
+                        ".sql",
+                        ".md",
+                        ".html",
+                        ".css",
+                        ".js",
+                    )
                 ):
                     raise RuntimeError("Worker module contains an unsupported package file")
                 yield item
@@ -1393,7 +1399,13 @@ def main():
             else:
                 bootstrap.current()
                 if args.command == "status":
-                    print(json.dumps(bootstrap.worker_status(), indent=2))
+                    print(
+                        json.dumps(
+                            bootstrap.worker_status()
+                            | build_info.current(bootstrap.release / "mobile_dev/build-info.json"),
+                            indent=2,
+                        )
+                    )
                 elif args.command == "rollback":
                     print(json.dumps(bootstrap.rollback(), indent=2))
                 elif args.command == "start":

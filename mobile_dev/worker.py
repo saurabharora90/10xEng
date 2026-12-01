@@ -29,6 +29,7 @@ from mobile_dev import (
     activity,
     agent_instructions,
     agent_response,
+    build_info,
     capabilities,
     dependency_cache,
     execution_journal,
@@ -1900,6 +1901,7 @@ class Worker:
                         )
                         previous_admission = admission
                     metadata = {
+                        **build_info.current(),
                         "worker": self.args.worker,
                         "detail": socket.gethostname()
                         + ("" if storage_ready else ": storage pressure; claims paused")

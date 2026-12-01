@@ -112,6 +112,11 @@ version. Git tags are the release version source; editing a workflow or Python p
 is unnecessary. `pyproject.toml` describes the Python environment, not distribution release identity.
 
 Alternatively, push a tag such as `v0.1.0` or `v0.2.0-rc.1`. Prerelease tags publish prereleases.
+The workflow resolves the version before building and embeds it with the full source commit in
+both the coordinator image and worker archive. Development builds use `development`; generated
+`mobile_dev/build-info.json` is ignored by Git. The dashboard and installed worker's `status`
+command expose this identity without needing a source checkout.
+
 The Release workflow calls the same CI workflow as pull requests. Both paths build the coordinator
 and generic worker/setup archives and test the actual archive. Release publication waits for both
 CI jobs, loads the tested image without rebuilding, and publishes:

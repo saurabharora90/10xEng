@@ -25,6 +25,7 @@ from starlette.concurrency import run_in_threadpool
 
 from mobile_dev import (
     agent_response,
+    build_info,
     capabilities,
     cloud_reads,
     device_credentials,
@@ -191,6 +192,8 @@ class PreviewBuild(WorkerRequest):
 
 
 class ClaimRequest(WorkerRequest):
+    version: str = pydantic.Field(default="unknown", pattern="^" + build_info.VERSION_PATTERN + "$")
+    commit: str = pydantic.Field(default="", pattern="^" + build_info.COMMIT_PATTERN + "$")
     capabilities: list[Capability] = pydantic.Field(default_factory=list, max_length=64)
     accept_jobs: pydantic.StrictBool = True
     max_active_sessions: int = pydantic.Field(default=1, ge=1, le=8, strict=True)
@@ -960,6 +963,7 @@ def create_app(ui_token=None):
             | {
                 "viewer": viewer(request),
                 "features": {"local_test_driver": local_test_driver},
+                "coordinator": build_info.current(),
             }
         )
 
@@ -1291,6 +1295,8 @@ def create_app(ui_token=None):
             body.kinds,
             max_active_sessions=body.max_active_sessions,
             capability_labels=body.capabilities,
+            version=body.version,
+            commit=body.commit,
             admitted=body.accept_jobs,
         )
         job = db.assignment(body.worker, request.state.fence)

@@ -14,3 +14,4 @@ native/.build/
 htmlcov/
 *.egg-info/
 dist/
+/mobile_dev/build-info.json

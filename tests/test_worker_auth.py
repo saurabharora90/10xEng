@@ -156,6 +156,8 @@ def test_worker_health_has_counts_and_capabilities_without_leases():
         assert active["lease"] not in json.dumps(status)
         assert set(status) == {
             "worker",
+            "version",
+            "commit",
             "seen",
             "online",
             "draining",
