@@ -144,7 +144,7 @@ class JobUpdate(WorkerRequest):
     state: Literal["succeeded", "failed", "cancelled"] = "succeeded"
     simulator_active: pydantic.StrictBool = False
     enrichment_pending: pydantic.StrictBool = False
-    summary: str = pydantic.Field(default="", max_length=900)
+    summary: str = pydantic.Field(default="", max_length=900, pattern=r"^[^\x00]*$")
     summary_outcome: Literal["", "completed", "needs_input", "incomplete"] = ""
 
 

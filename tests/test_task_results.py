@@ -6,15 +6,15 @@ import pytest
 from job_support import start_job
 from postgres_observer import result_rows
 
-from mobile_dev import agent_response, store, task_results
+from mobile_dev import agent_response, server, store, task_results
 
 
-@pytest.mark.parametrize(
-    "value",
-    [None, {}, "", "x" * 901, "hello\x00world", "<!channel>", "sk-ant-token"],
-)
-def test_unsafe_summary_is_rejected(value):
-    assert task_results.clean_summary(value) == ""
+@pytest.mark.parametrize("value", [None, {}, "", "x" * 901, "hello\x00world"])
+def test_summary_schema_rejects_invalid_text(value):
+    with pytest.raises(ValueError):
+        agent_response.parse(
+            {"structured_output": {"response": "Done", "summary": value, "outcome": "completed"}}
+        )
 
 
 def test_agent_response_requires_successful_structured_result():
@@ -57,7 +57,6 @@ def test_result_with_url_in_summary_is_accepted_and_deliverable(url):
         {"type": "result", "subtype": "success", "is_error": False, "structured_output": value}
     )
     assert result.summary == summary
-    assert task_results.clean_summary(summary) == summary
     presentation = task_results.Result(
         "succeeded",
         result.summary,
@@ -114,7 +113,7 @@ def test_cli_trailers_cannot_hide_new_work_or_invalid_results(next_turn, trailer
             agent_response.parse(result)
 
 
-def test_typed_response_normalizes_summary_without_rewriting_answer():
+def test_typed_response_preserves_summary_and_answer():
     parsed = agent_response.parse(
         {
             "structured_output": {
@@ -125,7 +124,7 @@ def test_typed_response_normalizes_summary_without_rewriting_answer():
         }
     )
     assert parsed.response == "## Answer\n\nFull details.\n"
-    assert parsed.summary == "Full details."
+    assert parsed.summary == "  Full\n details.  "
 
 
 def test_invalid_structured_response_does_not_expose_model_output():
@@ -323,3 +322,54 @@ def test_browser_recording_lookup_is_bounded_to_displayed_jobs(monkeypatch):
     with db.read() as connection:
         actions, recordings = task_results.browser_artifacts(connection, first["session"], [])
         assert recordings == {} and actions["recording_url"]
+
+
+@pytest.mark.parametrize(
+    "summary",
+    [
+        "Use `<token>` in the command.",
+        "The literal prefix sk-ant- identifies this credential format.",
+        "Example names: xoxb-example, ghs_example, mdw_example and mde_example.",
+        "  See https://example.com/pull/1.\n**Checks passed.**  ",
+    ],
+)
+def test_summary_is_preserved_through_completion_enrichment_and_delivery(summary):
+    parsed = agent_response.parse(
+        {
+            "structured_output": {
+                "response": "Full answer",
+                "summary": summary,
+                "outcome": "completed",
+            }
+        }
+    )
+    db = store.Store()
+    job = db.submit("Task", "owner", "source", "task", "agent", "one")
+    claimed = start_job(db, "mac", "test")
+    db.finish(
+        job["id"],
+        "mac",
+        claimed["lease"],
+        "succeeded",
+        parsed.response,
+        summary=parsed.summary,
+        summary_outcome=parsed.outcome,
+    )
+    for enriched in (False, True):
+        if enriched:
+            db.enrich(
+                job["id"], "mac", claimed["lease"], parsed.response, parsed.summary, parsed.outcome
+            )
+        with db.connect() as connection:
+            result = task_results.load(connection, job["id"], "https://example.com/session")
+        assert result.summary == summary
+        assert result.outcome == "completed"
+        assert result.text(completion=True, compact=True) == (
+            "Completed. " + summary + "\n\n" + task_results.SUMMARY_NOTICE
+        )
+
+
+def test_worker_update_schema_rejects_nul_before_database_storage():
+    with pytest.raises(ValueError):
+        server.JobUpdate(worker="mac", lease="test", summary="Cannot store\x00this")
+    assert server.JobUpdate(worker="mac", lease="test").summary == ""

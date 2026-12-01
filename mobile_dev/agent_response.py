@@ -4,8 +4,6 @@ from typing import Literal
 
 import pydantic
 
-from mobile_dev import task_results
-
 MAX_RESPONSE = 1_000_000
 
 
@@ -32,6 +30,7 @@ class AgentResponse(pydantic.BaseModel):
     summary: str = pydantic.Field(
         min_length=1,
         max_length=900,
+        pattern=r"^[^\x00]*$",
         description=(
             "A concise, self-contained plain-text alternative used only if the provider rejects "
             "the full response for length or content. Aim for two short sentences, at most 900 "
@@ -61,14 +60,6 @@ class AgentResponse(pydantic.BaseModel):
         if not value.strip() or "\x00" in value:
             raise ValueError("Response must contain text without null characters")
         return value
-
-    @pydantic.field_validator("summary")
-    @classmethod
-    def validate_summary(cls, value: str) -> str:
-        summary = task_results.clean_summary(value)
-        if not summary:
-            raise ValueError("Summary must be safe plain text")
-        return summary
 
 
 def update_result(previous, event):

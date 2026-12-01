@@ -352,9 +352,15 @@ def test_semantic_continuation_requires_updated_structured_answer(tmp_path, monk
     assert "StructuredOutput" in stop_check.check(context, event)["reason"]
 
 
-def test_url_summary_is_ready_for_stop_check(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "summary",
+    [
+        "Ready for review at https://example.com/pull/1.",
+        "Use <token> as a placeholder for a sk-ant- credential.",
+    ],
+)
+def test_summary_is_ready_for_stop_check(tmp_path, monkeypatch, summary):
     context, event, _ = setup(tmp_path)
-    summary = "Ready for review at https://example.com/pull/1."
     assert structured(context, tool_input={**RESPONSE, "summary": summary}) == {}
     monkeypatch.setattr(
         stop_check.subprocess,
