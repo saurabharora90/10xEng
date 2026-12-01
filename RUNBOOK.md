@@ -3,7 +3,7 @@
 ## Overview
 
 Operate the existing managed installation as its enrolled Mac user through your approved
-administration channel. Setup is in [README.md](README.md).
+administration channel. Initial setup is in [docs/SETUP.md](docs/SETUP.md).
 
 ## Contents
 
@@ -17,12 +17,10 @@ administration channel. Setup is in [README.md](README.md).
 
 ## Diagnosis
 
-New-Mac setup appears in `/admin` → **Workers**: approve a pending pairing code, then watch its
-installation stage. It stays paused until the installer verifies tools, a simulator test app, native
-input/video and audible capture. Failed setup reports a failed stage and must not be manually
-enabled to bypass readiness. If cancelled or failed, rerun the same bundle's
-`./bootstrap-mac.sh install`. Install Xcode and complete its first-launch setup before running the installer. Administrator
-authorization and privacy consent are entered on the Mac.
+For failed Mac setup, inspect `/admin` → **Workers** for the failing stage, correct it, and rerun
+`./bootstrap-mac.sh install` from the same bundle. Do not manually enable a worker to bypass
+readiness checks. See the [setup guide](docs/SETUP.md#repository-and-mac-setup) for prerequisites
+and pairing.
 
 New pairing creation is rate limited per client and globally. For HTTP 429, wait for the returned
 `Retry-After` interval and rerun the same installer.
@@ -45,8 +43,9 @@ prompts and recordings out of shared reports. Leave unrelated host services runn
 
 ## Worker updates
 
-Deploy the coordinator before distributing worker bundles. For incompatible schema or protocol changes,
-drain and stop both installations before updating; do not overlap incompatible releases.
+Choose compatible coordinator and worker releases. Update the coordinator first when a new worker
+requires its setup API. For incompatible schema or protocol changes, drain and stop the affected
+installations before updating; do not overlap incompatible releases.
 
 Managed workers have no automatic coding-task runtime limit. A directly launched worker can
 opt into a budget with `--job-timeout`; zero is unlimited. Individual network calls and native
@@ -60,16 +59,9 @@ Inspect the Mac's private `state/enrichment/` queue and `enrichment_pending` log
 or PR discovery are delayed.
 The queue retries independently while the worker can accept new coding work. Preserve it and
 original recordings across updates; do not delete it to force another upload. Native recording
-shutdown and app snapshotting finish before another task uses the simulator. The coding agent
-writes the response, fallback summary and outcome together; there is no separate summarization
-call. The Stop checker remains enabled.
-An empty successful CLI trailer preserves the preceding structured answer. Further agent/user
-messages invalidate that answer until a new result arrives; malformed responses and errors still fail.
-The worker's [managed hook](mobile_dev/stop_check.py) allows idle waits for background work and
-scheduled wakeups, then requests missing structured output inside the same coding conversation.
-Look for `structured response required` or `response-format limit reached` in local execution logs.
-Final schema validation still applies after exhausted corrections or unavailable hooks. Updating
-this guard requires worker bundles; the coordinator API and checker instructions are unchanged.
+shutdown and app snapshotting finish before another task uses the simulator. For missing final responses, look for `structured response required` or
+`response-format limit reached` in local execution logs. Response validation and hooks are described
+in the [architecture guide](docs/ARCHITECTURE.md#provider-delivery-and-final-responses).
 
 1. Choose **Pause worker** beside its status in `/admin`, or use
    `POST /api/workers/WORKER/drain`, body `{"draining":true}`.
@@ -108,21 +100,10 @@ skills or the database. Keep the worker drained if recovery fails.
 
 ## Coordinator updates
 
-Before rollout, run the packaged coordinator acceptance against the exact candidate image,
-a disposable PostgreSQL database, and the local official Pub/Sub emulator. The sustained phase
-must run for three minutes; shorter development smoke runs do not satisfy this gate. It checks
-worker leases, media/input, unrelated writes, coordinator health and recovery after resource contention.
-
-```bash
-# Run from the harness checkout directory.
-: "${MOBILE_DEV_TEST_DATABASE_URL:?Set a disposable PostgreSQL URL}"
-: "${MOBILE_DEV_TEST_PUBSUB_EMULATOR:?Set the local Pub/Sub emulator address}"
-: "${MOBILE_DEV_TEST_DOCKER_IMAGE:?Set the exact candidate image}"
-MOBILE_DEV_TEST_SUSTAINED_SECONDS=180 \
-MOBILE_DEV_TEST_RESOURCE_BLOCKER_SECONDS=70 \
-MOBILE_DEV_TEST_RUNTIME_BLOCKER=1 \
-uv run pytest -q tests/test_compose_dispatch.py
-```
+Published releases pass packaged acceptance before publication. For custom coordinator images,
+run the [packaged acceptance gate](https://github.com/saurabharora90/10xEng/blob/main/scripts/test-packaged.sh) against the exact candidate,
+a disposable PostgreSQL database and the official local Pub/Sub emulator. Use the full sustained
+gate; a shorter smoke run does not replace it. See [development](docs/DEVELOPMENT.md#packaged-validation).
 
 This exercises synthetic workers and relay transport. Verify native simulator video/input and
 background-tab recovery separately, then observe worker lease continuity and instance health
@@ -144,14 +125,15 @@ Use one revision at 100% traffic. Maximum scale one still permits revision overl
 UI/API-only updates without live previews do not require worker restarts. Incompatible schema or
 protocol changes require stopping the coordinator and affected workers first.
 
-For a local outage, run `./run.sh up` with the original configuration and database volumes.
+For a local Compose outage, rerun your original
+[released-image Compose command](docs/SETUP.md#running-the-released-image-with-compose), including
+your configured provider overlays, with the original configuration and database volumes.
 Never delete volumes, stamp schema versions or create an empty replacement database to recover.
 Use your deployment's backup/restore procedure. A new coordinator URL needs fresh enrollment/state.
 
 Schema changes append numbered SQL migrations. Keep fresh-install, upgrade,
 rollback-on-failure and newer-schema rejection tests. Schema version numbers do not establish
 worker protocol compatibility. Verify each release's coordinator and worker requirements separately.
-GitHub requests use the fixed, case-insensitive `@10xEng` trigger.
 
 ## Recovery
 
@@ -195,9 +177,8 @@ confirmed. Then remove ticket and candidate. Re-enabling a revoked name does not
 Replace provider/model/GitHub secrets at their coordinator sources, not with personal Mac logins.
 
 For Google-read failures, check `MOBILE_DEV_GOOGLE_AGENT_SERVICE_ACCOUNT`, IAM Credentials API,
-coordinator impersonation permission and the target service account's IAM grants. Workers obtain
-short-lived tokens each turn and automatically refresh them during longer turns. IAM grant changes
-do not require a deployment or a new session; allow for IAM propagation. Test an uncached read with
+coordinator impersonation permission and the target service account's IAM grants. See [agent cloud access](docs/SETUP.md#coordinator) for token refresh and IAM propagation.
+Test an uncached read with
 the relevant identity; cached artifacts do not prove access. Never copy service-account keys.
 
 ## Previews and storage
@@ -230,16 +211,15 @@ uv run --no-sync python -m mobile_dev.storage --state "$fleet_root/state"
 Review candidates before using `--apply`. Protect active work and pending recordings.
 Standalone `--apply` requires stopping the managed worker first; its process lock prevents
 manual cache cleanup from racing builds. Prefer automatic between-job maintenance.
-Export needed edits before session expiry; see [storage.py](mobile_dev/storage.py) for eligibility/limits.
+Export needed edits before session expiry; see [storage.py](https://github.com/saurabharora90/10xEng/blob/main/mobile_dev/storage.py) for eligibility/limits.
 Preserve recording originals until upload and PR reference are confirmed. Recording staging admits
 one upload at a time to bound coordinator memory; concurrent attempts return HTTP 503 with
 `Retry-After` and stay in the worker's enrichment queue. Inspect
-[proof_video.py](mobile_dev/proof_video.py) and [recordings.py](mobile_dev/recordings.py) for failures.
+[proof_video.py](https://github.com/saurabharora90/10xEng/blob/main/mobile_dev/proof_video.py) and [recordings.py](https://github.com/saurabharora90/10xEng/blob/main/mobile_dev/recordings.py) for failures.
 
 ## Provider delivery
 
-Slack uses native agent sessions. Enable Agents and subscribe to `agent_session_stopped` in the
-app settings; reinstall the Slack app after changing those settings.
+For Slack setup requirements, see [provider apps](docs/SETUP.md#provider-apps).
 If loading or Stop is missing, inspect `slack_agent_sessions.error` and confirm those settings.
 Transport outages and rate limits retry. Native status configuration/response failures retain
 an actionable error and retry independently, so delivery can recover after the provider or
@@ -253,7 +233,7 @@ behavior.
 Slack automatically clears `processing` after one hour. The harness refreshes that status while
 work remains active, as required by [Slack's session lifecycle](https://docs.slack.dev/ai/agent-sessions/).
 
-Use the authenticated read-only provider reply-status routes in [server.py](mobile_dev/server.py)
+Use the authenticated read-only provider reply-status routes in [server.py](https://github.com/saurabharora90/10xEng/blob/main/mobile_dev/server.py)
 to inspect pending sends and sanitized errors. Repair provider permissions, credentials or availability,
 then allow the saved retry to run. There are no attach, recheck, discard or forced-retry APIs.
 Slack permission denials retain their sanitized API error code and retry the affected delivery;

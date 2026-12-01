@@ -4,7 +4,7 @@ Read [README.md](README.md) for setup and [RUNBOOK.md](RUNBOOK.md) for operation
 Keep these docs focused on external prerequisites and operator actions; link to source for
 configuration and runtime details.
 
-- Run the [local quality gate](README.md#local-development-and-validation), including the provider
+- Run the [local quality gate](docs/DEVELOPMENT.md#local-development), including the provider
   SDK build/tests and PostgreSQL tests, from this directory.
 - Keep the harness independent of its target repository. App commands, test accounts and media
   belong in that repository's guidance. Worker assignments supply resources, not build procedures.
@@ -20,7 +20,7 @@ configuration and runtime details.
 - Use official SDK authentication, transport and retry support. Keep database transactions outside
   provider calls. Scope synchronization to its resource; give background work explicit job state
   rather than copying the worker or borrowing the next coding turn's cancellation/logging state.
-- Follow the [trust boundary](README.md#trust-boundary). Keep credentials out of worktrees and
+- Follow the [trust boundary](docs/SETUP.md#access-and-credentials). Keep credentials out of worktrees and
   protect pending recordings and active state from cleanup. Leave unrelated host services alone.
 - Keep tool pins and verified digests consistent across bootstrap and runtime checks. Update
   operator docs only when setup or recovery actions change.
@@ -31,7 +31,7 @@ configuration and runtime details.
 - Follow the Google Python Style Guide with a 100-column line limit. Keep imports at module
   scope unless an optional or expensive dependency needs a documented startup exception.
   Resolve circular dependencies by restructuring the modules.
-- Follow the README's local validation commands. The test suite uses disposable PostgreSQL
+- Follow the development guide's local validation commands. The test suite uses disposable PostgreSQL
   schemas; the official Pub/Sub emulator and packaged-image checks provide integration coverage.
 - Keep credentials, runtime state, recordings and private deployment manifests outside Git.
   Cloud data writes require explicit authorization; an authorized deployment may use its

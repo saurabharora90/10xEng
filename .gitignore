@@ -13,3 +13,4 @@ native/.build/
 .coverage
 htmlcov/
 *.egg-info/
+dist/
