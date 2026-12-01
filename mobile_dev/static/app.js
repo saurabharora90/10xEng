@@ -84,6 +84,10 @@ function sourceName(session) {
   const provider=session?.provider || session?.source?.split(':')[0];
   return provider==='linear' ? 'Linear' : provider==='slack' ? 'Slack' : '';
 }
+function sessionTitle(session) {
+  const title=String(session.title ?? '');
+  return sourceName(session)==='Slack' ? title.replace(/<https?:\/\/[^<>\s|]+\|([^<>]+)(?:>|$)/g,'$1') : title;
+}
 function sourceLink(session) {
   const name=sourceName(session);
   return name ? `<a class="source-link" href="/api/sessions/${encodeURIComponent(session.id)}/source" target="_blank" rel="noopener">${icon('source')}View ${name==='Linear'?'Linear issue':'Slack thread'}</a>` : '';
@@ -151,7 +155,7 @@ function renderDetail() {
   if (session.state === 'expired') { $('detail').textContent='This session has expired.'; return; }
   const jobs = state.jobs.filter(j => j.session === selected);
   renderedJobs='';
-  $('detail').innerHTML = `<div class="detail-heading"><div class="section-title"><span id="task-status"></span>${admin ? `<button id="toggle" class="quiet">${session.state === 'closed' ? 'Reopen session' : 'Close session'}</button>` : ''}</div><h2>${esc(session.title)}</h2><div class="session-actions"><button id="connect-preview">${icon('preview')}Open simulator</button><span id="session-links" class="toolbar"></span><button id="toggle-logs" class="secondary" aria-expanded="true" aria-controls="session-logs">${icon('activity')}Session logs</button></div><div class="detail-meta"><span id="session-meta" class="muted">${esc(sessionMeta(session))}</span></div><p id="preview-note" class="muted preview-note"></p></div>
+  $('detail').innerHTML = `<div class="detail-heading"><div class="section-title"><span id="task-status"></span>${admin ? `<button id="toggle" class="quiet">${session.state === 'closed' ? 'Reopen session' : 'Close session'}</button>` : ''}</div><h2>${esc(sessionTitle(session))}</h2><div class="session-actions"><button id="connect-preview">${icon('preview')}Open simulator</button><span id="session-links" class="toolbar"></span><button id="toggle-logs" class="secondary" aria-expanded="true" aria-controls="session-logs">${icon('activity')}Session logs</button></div><div class="detail-meta"><span id="session-meta" class="muted">${esc(sessionMeta(session))}</span></div><p id="preview-note" class="muted preview-note"></p></div>
   <div id="session-layout" class="session-layout"><section class="session-conversation" aria-label="Task conversation"><div class="conversation-heading"><h3>Conversation</h3><span id="request-count" class="muted"></span></div><div id="jobs"></div></section><aside id="session-logs" class="session-logs" aria-label="Session logs"><div class="section-title"><h3>${icon('activity')}Session logs</h3><button id="close-logs" class="quiet" aria-label="Close session logs">Close</button></div><p id="activity-status" class="muted"></p><pre id="activity-log" role="log" aria-live="polite">Waiting for worker activity…</pre></aside></div>`;
   $('toggle-logs').onclick=()=>{logsOpen=!logsOpen;updateLogsPanel();};
   $('close-logs').onclick=()=>{logsOpen=false;updateLogsPanel();$('toggle-logs').focus();};
@@ -173,7 +177,7 @@ function previewAvailable(session) {
 function renderSimulator(session) {
   document.body.classList.toggle('simulator-view', true);
   $('detail').innerHTML=`<section id="simulator-viewer" aria-label="Live simulator">
-    <h2 class="sr-only">${esc(session.title)} — simulator</h2>
+    <h2 class="sr-only">${esc(sessionTitle(session))} — simulator</h2>
     <div class="simulator-stage"><canvas id="frame" aria-label="Live simulator preview" tabindex="0" hidden></canvas><span class="preview-touch-dot" aria-hidden="true"></span><div class="preview-status" role="status" aria-live="polite" aria-atomic="true" hidden><span class="preview-spinner" aria-hidden="true"></span><strong></strong><p></p></div></div>
     <div class="simulator-toolbar"><p id="preview-note" class="preview-note" role="status">Connecting…</p>
     <div class="toolbar"><button id="reconnect-preview" class="secondary" hidden>Reconnect</button><button id="audio" class="secondary" title="Enable audio" aria-pressed="false"><span aria-hidden="true">🔇</span><span id="audio-note">Audio off</span></button>
@@ -372,7 +376,7 @@ async function refreshState(force=false) {
     renderWorkers();
     const latestBySession = new Map();
     for(const job of state.jobs) { const previous=latestBySession.get(job.session); if(!previous || job.created>=previous.created) latestBySession.set(job.session,job); }
-    $('sessions').innerHTML=state.sessions.toSorted((a,b)=>b.created-a.created).map(s=>{const latest=latestBySession.get(s.id);return `<button class="session ${selected===s.id?'active':''}" data-id="${s.id}" aria-pressed="${selected===s.id}"><strong>${esc(s.title)}</strong><span class="session-status"><span class="provider-label">${icon(sourceName(s)==='Linear'?'linear':sourceName(s)==='Slack'?'slack':'sessions')}${esc(sourceName(s) || 'Task')}</span>${statusBadge(latest)}</span><span>${esc(s.state==='open'?'Open for follow-ups':s.state)}</span>${timeTag(s.created,'Created ')?`<span>${timeTag(s.created,'Created ')}</span>`:''}</button>`;}).join('')||'<p class="muted">No sessions yet.</p>';
+    $('sessions').innerHTML=state.sessions.toSorted((a,b)=>b.created-a.created).map(s=>{const latest=latestBySession.get(s.id);return `<button class="session ${selected===s.id?'active':''}" data-id="${s.id}" aria-pressed="${selected===s.id}"><strong>${esc(sessionTitle(s))}</strong><span class="session-status"><span class="provider-label">${icon(sourceName(s)==='Linear'?'linear':sourceName(s)==='Slack'?'slack':'sessions')}${esc(sourceName(s) || 'Task')}</span>${statusBadge(latest)}</span><span>${esc(s.state==='open'?'Open for follow-ups':s.state)}</span>${timeTag(s.created,'Created ')?`<span>${timeTag(s.created,'Created ')}</span>`:''}</button>`;}).join('')||'<p class="muted">No sessions yet.</p>';
     document.querySelectorAll('.session').forEach(b=>b.onclick=async()=>{
       const session=b.dataset.id;pendingSource=null;selected=session;historyLimit=20;renderDetail();
       if(refreshTask) await refreshTask;

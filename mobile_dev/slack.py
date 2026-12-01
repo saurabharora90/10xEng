@@ -177,11 +177,12 @@ class Slack:
         prompt = text.replace(mention, "").strip()
         if not prompt:
             return None
+        title = re.sub(r"<https?://[^<>\s|]+\|([^<>]+)>", r"\1", prompt)
         actor = f"slack:{self.team}:{event['user']}"
         with store.connect() as connection:
             job = store.submit_in_transaction(
                 connection,
-                title=re.sub(r"\s+", " ", prompt)[:120],
+                title=re.sub(r"\s+", " ", title)[:120],
                 owner=actor,
                 source=f"slack:{self.team}:{event['channel']}:{thread}",
                 prompt=prompt,

@@ -40,7 +40,18 @@ def test_dashboard_renders_canonical_markdown_and_removes_active_content(tmp_pat
         + "\n\nFinal detail retained."
     )
     snapshot = {
-        "sessions": [{"id": session, "title": "Analysis", "state": "open", "created": 1}],
+        "sessions": [
+            {
+                "id": session,
+                "provider": "slack",
+                "title": (
+                    "Analysis <https://example.com/analysis|Analysis & findings> "
+                    "<https://example.com/x|https://example.com/x"
+                ),
+                "state": "open",
+                "created": 1,
+            }
+        ],
         "jobs": [
             {
                 "id": job,
@@ -88,6 +99,9 @@ window.addEventListener('load',()=>setTimeout(()=>{
     logs:document.querySelector('#activity-log')?.textContent.includes('Reading data'),
     requester:document.querySelector('.message.requester .message-heading')?.textContent,
     copies:document.querySelectorAll('.response-content').length,
+    title:document.querySelector('.detail-heading h2')?.textContent,
+    listTitle:document.querySelector('.session strong')?.textContent,
+    titleElements:document.querySelector('.session strong')?.children.length,
   };
   const output=document.createElement('output');output.id='render-check';
   output.textContent=JSON.stringify(result);document.body.appendChild(output);
@@ -132,6 +146,9 @@ window.addEventListener('load',()=>setTimeout(()=>{
         "injected": False,
         "logs": True,
         "copies": 1,
+        "title": "Analysis Analysis & findings https://example.com/x",
+        "listTitle": "Analysis Analysis & findings https://example.com/x",
+        "titleElements": 0,
     }
 
 

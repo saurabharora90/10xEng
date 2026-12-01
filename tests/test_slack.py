@@ -101,6 +101,18 @@ def test_verified_mentions_map_threads_and_deduplicate_across_restart(tmp_path, 
         assert send(client, payload(text="<@U999> changed retry input")).status_code == 409
 
 
+@pytest.mark.parametrize("label", ["Design review", "https://example.com/" + "x" * 150])
+def test_slack_title_uses_link_label_before_length_limit(tmp_path, monkeypatch, label):
+    configure(tmp_path, monkeypatch)
+    prompt = "Review <https://example.com/" + "x" * 150 + "|" + label + ">"
+    app = create_app(UI)
+    with TestClient(app) as client:
+        assert send(client, payload(text="<@U999> " + prompt)).status_code == 200
+        state = app.state.store.snapshot()
+        assert state["sessions"][0]["title"] == ("Review " + label)[:120]
+        assert state["jobs"][0]["prompt"] == prompt
+
+
 def test_direct_messages_start_sessions_and_thread_replies_continue_without_mentions(
     tmp_path, monkeypatch
 ):
