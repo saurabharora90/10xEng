@@ -21,11 +21,11 @@ def publication(tmp_path):
     project = tmp_path / "project"
     scripts = project / "scripts"
     scripts.mkdir(parents=True)
-    for name in ("publish-release.sh", "release_version.py"):
+    for name in ("publish-release.sh", "release_version.py", "resolve-release.sh"):
         shutil.copy2(ROOT / "scripts" / name, scripts / name)
     output = project / "dist"
     output.mkdir()
-    (output / "source-commit.txt").write_text(COMMIT + "\n")
+    (output / "build-info.json").write_text(json.dumps({"version": "v0.2.0", "commit": COMMIT}))
     (output / "coordinator-image-id.txt").write_text(IMAGE_ID + "\n")
     (output / "coordinator-image.tar.gz").write_bytes(gzip.compress(b"synthetic image"))
     for name in ("worker", "setup"):
@@ -68,13 +68,22 @@ elif name=="docker":
         RELEASE_EVENT="push",
         RELEASE_REF="refs/tags/v0.2.0",
         RELEASE_BUMP="patch",
+        RELEASE_VERSION="v0.2.0",
         IMAGE_ID=IMAGE_ID,
         IMAGE_DIGEST=IMAGE_DIGEST,
     )
 
-    def run(**changes):
+    def run(resolve=False, **changes):
+        if "RELEASE_VERSION" in changes:
+            metadata = json.loads((output / "build-info.json").read_text())
+            metadata["version"] = changes["RELEASE_VERSION"]
+            (output / "build-info.json").write_text(json.dumps(metadata))
         result = subprocess.run(
-            ["bash", str(scripts / "publish-release.sh"), str(output)],
+            [
+                "bash",
+                str(scripts / ("resolve-release.sh" if resolve else "publish-release.sh")),
+                str(output),
+            ],
             env=environment | changes,
             capture_output=True,
             text=True,
@@ -92,7 +101,13 @@ elif name=="docker":
 def test_publish_uses_tested_image_and_publishes_only_after_all_uploads(publication, manual):
     output, run = publication
     changes = (
-        {"RELEASE_EVENT": "workflow_dispatch", "RELEASE_REF": "refs/heads/main"} if manual else {}
+        {
+            "RELEASE_EVENT": "workflow_dispatch",
+            "RELEASE_REF": "refs/heads/main",
+            "RELEASE_VERSION": "v0.1.3",
+        }
+        if manual
+        else {}
     )
     result, calls = run(**changes)
     assert result.returncode == 0, result.stderr
@@ -122,14 +137,17 @@ def test_partial_publication_never_publishes_the_release(publication, failure):
 
 def test_mismatched_artifact_commit_prevents_external_publication(publication):
     output, run = publication
-    (output / "source-commit.txt").write_text("different commit")
+    (output / "build-info.json").write_text(
+        json.dumps({"version": "v0.2.0", "commit": "different"})
+    )
     result, calls = run()
-    assert result.returncode != 0 and not calls
+    assert result.returncode != 0
+    assert not any(call[0] in ("gh", "docker") for call in calls)
 
 
 def test_prerelease_does_not_become_latest(publication):
     _output, run = publication
-    result, calls = run(RELEASE_REF="refs/tags/v0.2.0-rc.1")
+    result, calls = run(RELEASE_REF="refs/tags/v0.2.0-rc.1", RELEASE_VERSION="v0.2.0-rc.1")
     assert result.returncode == 0, result.stderr
     create = next(call for call in calls if call[:3] == ["gh", "release", "create"])
     assert "--prerelease" in create and "--latest=false" in create
@@ -138,4 +156,25 @@ def test_prerelease_does_not_become_latest(publication):
 def test_manual_release_from_another_branch_is_rejected(publication):
     _output, run = publication
     result, calls = run(RELEASE_EVENT="workflow_dispatch", RELEASE_REF="refs/heads/feature")
-    assert result.returncode != 0 and not calls
+    assert result.returncode != 0
+    assert not any(call[0] in ("gh", "docker") for call in calls)
+
+
+@pytest.mark.parametrize("manual,expected", [(False, "v0.2.0"), (True, "v0.1.3")])
+def test_resolve_version_before_build(publication, manual, expected):
+    _output, run = publication
+    changes = (
+        {"RELEASE_EVENT": "workflow_dispatch", "RELEASE_REF": "refs/heads/main"} if manual else {}
+    )
+    result, calls = run(resolve=True, **changes)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == expected
+    assert not any(call[0] == "docker" or call[:3] == ["gh", "release", "create"] for call in calls)
+
+
+def test_artifact_version_mismatch_prevents_publication(publication):
+    output, run = publication
+    (output / "build-info.json").write_text(json.dumps({"version": "v0.1.0", "commit": COMMIT}))
+    result, calls = run()
+    assert result.returncode != 0
+    assert not any(call[0] in ("gh", "docker") for call in calls)

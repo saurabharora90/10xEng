@@ -262,7 +262,7 @@ class Store:
     def worker_status(self, worker):
         with self.read() as db:
             row = db.execute(
-                "SELECT w.seen,COALESCE(c.draining,0) AS draining FROM workers w "
+                "SELECT w.seen,w.version,w.commit,COALESCE(c.draining,0) AS draining FROM workers w "
                 "LEFT JOIN worker_controls c ON c.worker=w.id WHERE w.id=%s",
                 (worker,),
             ).fetchone()
@@ -278,6 +278,8 @@ class Store:
             ).fetchone()
             return {
                 "worker": worker,
+                "version": row["version"],
+                "commit": row["commit"],
                 "seen": row["seen"],
                 "online": time.time() - row["seen"] < 15,
                 "draining": bool(row["draining"]),
@@ -359,6 +361,8 @@ class Store:
         max_active_sessions=1,
         admitted=False,
         capability_labels=(),
+        version="unknown",
+        commit="",
     ):
         labels = capabilities.normalize(capability_labels)
         if type(admitted) is not bool:
@@ -370,9 +374,9 @@ class Store:
         with self.connect(worker=worker) as db:
             self.expire(db, worker)
             db.execute(
-                "INSERT INTO workers(id,seen,detail) VALUES(%s,%s,%s) ON CONFLICT(id) "
-                "DO UPDATE SET seen=excluded.seen,detail=excluded.detail",
-                (worker, time.time(), detail),
+                "INSERT INTO workers(id,seen,detail,version,commit) VALUES(%s,%s,%s,%s,%s) ON CONFLICT(id) "
+                "DO UPDATE SET seen=excluded.seen,detail=excluded.detail,version=excluded.version,commit=excluded.commit",
+                (worker, time.time(), detail, version, commit),
             )
             db.execute(
                 "INSERT INTO worker_capacity(worker,sessions) VALUES(%s,%s) ON CONFLICT(worker) "

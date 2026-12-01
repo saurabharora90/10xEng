@@ -17,6 +17,18 @@ administration channel. Initial setup is in [docs/SETUP.md](docs/SETUP.md).
 
 ## Diagnosis
 
+Open the administrator dashboard at `/admin`: the header shows the coordinator version and
+source commit; each worker card shows that worker's own version and commit. For a Mac-side
+check, open Terminal as the enrolled worker user and run:
+
+```bash
+"$HOME/10XEng/current/bootstrap-mac.sh" status
+```
+
+For a custom installation root, pass `--root /absolute/installation/root` to its installed wrapper.
+The JSON output includes `version` and `commit` alongside worker state. Installations predating
+build metadata show `unknown` until upgraded.
+
 For failed Mac setup, inspect `/admin` → **Workers** for the failing stage, correct it, and rerun
 `./bootstrap-mac.sh install` from the same bundle. Do not manually enable a worker to bypass
 readiness checks. See the [setup guide](docs/SETUP.md#repository-and-mac-setup) for prerequisites

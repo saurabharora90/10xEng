@@ -1095,6 +1095,30 @@ def test_full_setup_enables_only_after_observed_readiness(
         assert instance.profile[key] == profile[key]
 
 
+@pytest.mark.parametrize("metadata", [None, {"version": "v1.2.3", "commit": "a" * 40}])
+def test_status_reports_installed_release_identity(installer, monkeypatch, capsys, metadata):
+    instance, profile, _state, _bundle, _client = installer
+    installed = instance.install(profile, no_start=True)
+    instance.current()
+    path = instance.release / "mobile_dev/build-info.json"
+    if metadata is None:
+        path.unlink(missing_ok=True)
+    else:
+        path.write_text(json.dumps(metadata))
+    monkeypatch.setattr(bootstrap.sys, "platform", "darwin")
+    monkeypatch.setattr(bootstrap, "Bootstrap", lambda *_args: instance)
+    monkeypatch.setattr(
+        sys, "argv", ["bootstrap", "--root", str(instance.root), "--uv", str(instance.uv), "status"]
+    )
+    capsys.readouterr()
+    bootstrap.main()
+    status = json.loads(capsys.readouterr().out)
+    assert installed["release"]
+    assert status["version"] == (metadata or {"version": "unknown"})["version"]
+    assert status["commit"] == (metadata or {"commit": ""})["commit"]
+    assert "draining" in status and "active_jobs" in status
+
+
 def test_paired_no_start_resumes_through_install_and_readiness(installer, monkeypatch, capsys):
     # Native operations are mocked; exercise the Mac CLI branch on every test platform.
     monkeypatch.setattr(bootstrap.sys, "platform", "darwin")
