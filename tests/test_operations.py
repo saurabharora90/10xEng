@@ -316,8 +316,10 @@ def test_heartbeat_stop_records_are_correlated_without_provider_errors(tmp_path,
     async def run():
         instance = make_worker(tmp_path)
         instance.job = {"id": "a" * 32, "session": "b" * 32, "lease": "private-lease"}
+        requested = asyncio.Event()
 
         async def handle(_request):
+            requested.set()
             if not cancel:
                 return httpx.Response(409, json={"detail": "expired"})
             return httpx.Response(200, json={"cancel": True})
@@ -332,7 +334,7 @@ def test_heartbeat_stop_records_are_correlated_without_provider_errors(tmp_path,
                 assert instance.stop.is_set()
             else:
                 task = asyncio.create_task(instance.heartbeat(instance.job))
-                await asyncio.sleep(0.05)
+                await asyncio.wait_for(requested.wait(), 2)
                 assert not task.done() and not instance.stop.is_set()
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)

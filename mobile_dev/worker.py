@@ -56,6 +56,8 @@ from mobile_dev.execution import Aborted, CommandTimeout
 from mobile_dev.git_access import validate_server
 
 LOGGER = logging.getLogger(__name__)
+POLL_SECONDS = 2
+RETRY_SECONDS = 3
 
 
 class Worker:
@@ -157,7 +159,7 @@ class Worker:
     async def forward_operations(self):
         """Best-effort telemetry; never block claims or retry an ambiguous batch."""
         while True:
-            await asyncio.sleep(2)
+            await asyncio.sleep(POLL_SECONDS)
             records = [
                 self.operation_records.popleft()
                 for _ in range(min(32, len(self.operation_records)))
@@ -296,7 +298,7 @@ class Worker:
                 raise failures.InvariantViolation("Invalid worker renewal response") from None
             except (httpx.HTTPError, TimeoutError):
                 pass
-            await asyncio.sleep(3)
+            await asyncio.sleep(RETRY_SECONDS)
 
     async def stop_instance(self, renewal):
         if renewal is not None:
@@ -658,7 +660,7 @@ class Worker:
                 self.log(
                     "job_heartbeat_failed", severity="WARNING", error_type=type(error).__name__
                 )
-            await asyncio.sleep(3)
+            await asyncio.sleep(RETRY_SECONDS)
 
     async def diagnostic(self, worktree, session):
         await asyncio.sleep(self.args.diagnostic_delay)
@@ -877,7 +879,7 @@ class Worker:
                     )
                     # Keep local work running; unavailable credentials may prevent
                     # GitHub operations but do not justify terminating the agent.
-                    await asyncio.sleep(3)
+                    await asyncio.sleep(RETRY_SECONDS)
 
         refresher = None
         try:
@@ -1294,7 +1296,7 @@ class Worker:
                     else:
                         hint = error.response.headers.get("Retry-After", "")
                         again_at = time.time() + (
-                            int(hint) if re.fullmatch(r"[0-9]{1,8}", hint) else 3
+                            int(hint) if re.fullmatch(r"[0-9]{1,8}", hint) else RETRY_SECONDS
                         )
                         context.log(
                             "enrichment_pending",
@@ -1310,7 +1312,7 @@ class Worker:
                     again_at = (
                         error.retry_at
                         if isinstance(error, github_repository.GitHubRateLimited)
-                        else time.time() + 3
+                        else time.time() + RETRY_SECONDS
                     )
                     context.log(
                         "enrichment_pending", severity="WARNING", error_type=type(error).__name__
@@ -1659,7 +1661,7 @@ class Worker:
                         await self.expire_local_session(assignment["id"], assignment=assignment)
             except (httpx.HTTPError, RuntimeError, OSError, Aborted, ValueError):
                 LOGGER.debug("Preview unavailable", exc_info=True)
-            await asyncio.sleep(2)
+            await asyncio.sleep(POLL_SECONDS)
 
     async def shutdown_device(self, device):
         devices = json.loads(
@@ -1917,11 +1919,11 @@ class Worker:
                     }
                     status = await self.post("/worker/presence", metadata | {"accept_jobs": ready})
                     if not ready or status["draining"]:
-                        await asyncio.sleep(2)
+                        await asyncio.sleep(POLL_SECONDS)
                         continue
                     job = status["assignment"]
                     if job is None:
-                        await asyncio.sleep(2)
+                        await asyncio.sleep(POLL_SECONDS)
                         continue
                     # The shared renderer may have become busy during the HTTP call.
                     if await asyncio.to_thread(render_admission.check, admission_policy) != "ready":
@@ -1930,7 +1932,7 @@ class Worker:
                     self.storage_checked = 0.0
                 except (httpx.HTTPError, github_repository.GitHubUnavailable):
                     self.log("coordinator_unavailable", severity="WARNING")
-                    await asyncio.sleep(3)
+                    await asyncio.sleep(RETRY_SECONDS)
         finally:
             self.shutdown.set()
             self.stop.set()

@@ -207,6 +207,8 @@ def test_stream_survives_publisher_contention_and_transient_authorization_failur
 
 def test_idle_simulator_keeps_connection_and_resumes_frames(tmp_path, monkeypatch):
     monkeypatch.setattr(test_live, "WORKER", device_test_support.token("mac"))
+    monkeypatch.setattr(live, "REFRESH_SECONDS", 0.1)
+    monkeypatch.setattr(live, "AUTHORIZATION_SECONDS", 0.5)
     client, session, headers = setup_client(tmp_path)
     with (
         client,

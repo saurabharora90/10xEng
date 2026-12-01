@@ -363,21 +363,3 @@ def test_stream_survives_scheduling_contention_beyond_authority_expiry(
                 assert json.loads(message["text"]) == {"heartbeat": True}
             else:
                 raise AssertionError("Video did not survive scheduling contention")
-
-
-def test_idle_framebuffer_remains_connected_without_video_packets(tmp_path):
-    client, sid, headers = setup_client(tmp_path)
-    with (
-        client,
-        client.websocket_connect(f"/worker/live/{sid}?worker=mac", headers=headers) as producer,
-        client.websocket_connect(f"/api/sessions/{sid}/live", headers=ORIGIN) as viewer,
-    ):
-        assert viewer.receive_json() == {"controller": True}
-        assert producer.receive_json()["kind"] == "keyframe"
-        # Native capture may emit nothing for an unchanged screen. This exceeds the old
-        # producer idle cutoff; transport/authorization liveness must still be independent.
-        for _ in range(11):
-            assert viewer.receive_json() == {"heartbeat": True}
-        packet = b"\x02" + b"\0" * 8 + b"next-frame"
-        producer.send_bytes(packet)
-        assert viewer.receive_bytes() == packet
