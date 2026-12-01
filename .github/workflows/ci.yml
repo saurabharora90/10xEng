@@ -67,7 +67,7 @@ jobs:
       - name: Run Python suite
         if: matrix.suite == 'unit'
         run: >-
-          uv run pytest -q --ignore=tests/test_compose_dispatch.py
+          uv run pytest -q -x --ignore=tests/test_compose_dispatch.py
           --ignore=tests/test_packaged_runtime.py
       - name: Build coordinator image
         if: matrix.suite == 'packaged'

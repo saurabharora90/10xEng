@@ -26,22 +26,6 @@ SUMMARY_NOTICE = (
 )
 
 
-def clean_summary(value):
-    """Reject malformed/model-generated links and credential-shaped output; never use raw logs."""
-    if not isinstance(value, str):
-        return ""
-    text = " ".join(value.split())
-    if (
-        any(ord(c) < 32 for c in text)
-        or not 1 <= len(text) <= 900
-        or re.search(
-            r"https?://|www\.|<[^>]+>|(?:sk-ant-|xox[baprs]-|gh[pousr]_|ghs_|mdw_|mde_)", text
-        )
-    ):
-        return ""
-    return text
-
-
 @dataclasses.dataclass(frozen=True)
 class Result:
     state: str
@@ -62,11 +46,7 @@ class Result:
                 "incomplete": "Work incomplete.",
             }.get(self.outcome, text)
         if completion and self.state in ("succeeded", "failed"):
-            answer = (
-                clean_summary(self.summary)
-                if compact
-                else self.response or clean_summary(self.summary)
-            )
+            answer = self.summary if compact else self.response or self.summary
             separator = "\n\n" if self.response and not compact else " "
             text += separator + (answer or "View the session for details.")
             if compact:

@@ -350,3 +350,23 @@ def test_semantic_continuation_requires_updated_structured_answer(tmp_path, monk
     del event["last_assistant_message"]  # Tool-only replies can omit this field.
     assert stop_check.check(context, event)["reason"] == "Run tests"
     assert "StructuredOutput" in stop_check.check(context, event)["reason"]
+
+
+@pytest.mark.parametrize(
+    "summary",
+    [
+        "Ready for review at https://example.com/pull/1.",
+        "Use <token> as a placeholder for a sk-ant- credential.",
+    ],
+)
+def test_summary_is_ready_for_stop_check(tmp_path, monkeypatch, summary):
+    context, event, _ = setup(tmp_path)
+    assert structured(context, tool_input={**RESPONSE, "summary": summary}) == {}
+    monkeypatch.setattr(
+        stop_check.subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            args[0], 0, json.dumps({"structured_output": {"ok": True}})
+        ),
+    )
+    assert stop_check.check(context, event) == {}

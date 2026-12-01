@@ -20,7 +20,6 @@ from mobile_dev import (
     runtime_config,
     session_access,
     session_lifecycle,
-    task_results,
     worker_instances,
 )
 
@@ -709,10 +708,10 @@ class Store:
                 (
                     state,
                     result,
-                    task_results.clean_summary(summary) if state != "cancelled" else "",
+                    summary if state != "cancelled" else "",
                     summary_outcome
                     if state != "cancelled"
-                    and task_results.clean_summary(summary)
+                    and summary
                     and summary_outcome in ("completed", "needs_input", "incomplete")
                     else "",
                     bool(
@@ -739,7 +738,6 @@ class Store:
                 or session["state"] != "open"
             ):
                 raise Conflict("Only finished, uncancelled agent work can be enriched")
-            summary = task_results.clean_summary(summary)
             db.execute(
                 "UPDATE jobs SET result=%s,summary=%s,summary_outcome=%s,enrichment_pending=%s WHERE id=%s",
                 (
