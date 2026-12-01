@@ -12,8 +12,8 @@ You do not need to clone this repository or build the coordinator yourself.
 You need a Mac with Xcode, a coordinator host, PostgreSQL, Google Pub/Sub, a Google Workspace
 account for dashboard sign-in, and credentials for Claude and your chosen provider integrations.
 
-1. Download the worker archive, setup archive, `release.json`, and `SHA256SUMS` for the same version.
-   Verify the downloads with `shasum -a 256 -c SHA256SUMS` and extract the two archives separately.
+1. Download the worker archive, setup archive, and `release.json` for the same version.
+   Extract the two archives into separate directories.
 2. Deploy the prebuilt coordinator image from `release.json`. Configure your target repository,
    Google sign-in, GitHub App, Claude credential, and Slack or Linear integration using the
    [setup guide](docs/SETUP.md).
