@@ -124,7 +124,10 @@ def test_publish_uses_tested_image_and_publishes_only_after_all_uploads(publicat
     assert release_calls[-2][1:3] == ["release", "upload"]
     assert not any(call[1:3] == ["image", "build"] for call in calls)
     assert (output / f"10xeng-worker-{tag}.tar.gz").exists()
-    assert (output / "SHA256SUMS").read_text().count("\n") == 3
+    assert create[create.index("--notes") + 1] == ""
+    assert "--notes-file" not in create and "--generate-notes" not in create
+    assert not (output / "SHA256SUMS").exists()
+    assert not any("SHA256SUMS" in argument for call in release_calls for argument in call)
 
 
 @pytest.mark.parametrize("failure", ["gh release create", "docker image push", "gh release upload"])

@@ -118,9 +118,9 @@ Approve updated permissions on existing installations when GitHub requests it.
 
 Deploy the coordinator before distributing bundles that use its setup API.
 
-1. Download the versioned worker and setup archives plus `SHA256SUMS` and `release.json` from
-   [GitHub Releases](https://github.com/saurabharora90/10xEng/releases). Keep the downloaded files
-   together and run `shasum -a 256 -c SHA256SUMS` before extracting them into separate directories.
+1. Download the versioned worker and setup archives plus `release.json` from
+   [GitHub Releases](https://github.com/saurabharora90/10xEng/releases). Extract the archives
+   into separate directories.
    In the worker directory, configure `repository-config.json`, copy
    `bootstrap-defaults.example.json` to `bootstrap-defaults.json`, and set your coordinator URL.
    The coordinator must mount the same repository configuration.

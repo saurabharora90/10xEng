@@ -125,7 +125,6 @@ CI jobs, loads the tested image without rebuilding, and publishes:
 - `10xeng-worker-<tag>.tar.gz`: worker runtime, installer, native tools and bundled skills.
 - `10xeng-setup-<tag>.tar.gz`: setup/operations guides, Compose files and configuration examples.
 - `release.json`: version, source commit, coordinator digest and platform.
-- `SHA256SUMS`: checksums for both archives and the metadata file.
 
 The image targets Linux amd64; the Mac installer selects Apple Silicon or Intel tools.
 Publishing uses the workflow's `GITHUB_TOKEN`, with write permissions only in the publish job.

@@ -88,7 +88,7 @@ in the [architecture guide](docs/ARCHITECTURE.md#provider-delivery-and-final-res
    "$fleet_root/current/bootstrap-mac.sh" --root "$fleet_root" stop
    ```
 
-3. Install an unpacked, checksum-verified bundle using the saved installation identity:
+3. Install an unpacked bundle using the saved installation identity:
 
    ```bash
    ./bootstrap-mac.sh --root "$fleet_root" install
