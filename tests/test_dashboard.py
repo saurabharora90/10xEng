@@ -19,7 +19,7 @@ from mobile_dev import dispatch
 
 
 def test_dashboard_renders_canonical_markdown_and_removes_active_content(tmp_path):
-    chrome = shutil.which("chromium") or shutil.which("google-chrome")
+    chrome = shutil.which("google-chrome") or shutil.which("chromium")
     if not chrome:
         installed = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
         chrome = str(installed) if installed.exists() else None
