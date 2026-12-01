@@ -37,7 +37,7 @@ class AgentResponse(pydantic.BaseModel):
             "the full response for length or content. Aim for two short sentences, at most 900 "
             "characters. Preserve the main result and material caveats. If input is needed, include "
             "the actual blocking question and meaningful options. Do not repeat a status heading "
-            "or include links, markup, credentials or internal filesystem paths. For a short "
+            "or include markup, credentials or internal filesystem paths. For a short "
             "answer, this can contain the same text as response."
         ),
     )

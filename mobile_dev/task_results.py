@@ -27,16 +27,14 @@ SUMMARY_NOTICE = (
 
 
 def clean_summary(value):
-    """Reject malformed/model-generated links and credential-shaped output; never use raw logs."""
+    """Normalize a short summary, retaining ordinary URLs but rejecting unsafe output."""
     if not isinstance(value, str):
         return ""
     text = " ".join(value.split())
     if (
         any(ord(c) < 32 for c in text)
         or not 1 <= len(text) <= 900
-        or re.search(
-            r"https?://|www\.|<[^>]+>|(?:sk-ant-|xox[baprs]-|gh[pousr]_|ghs_|mdw_|mde_)", text
-        )
+        or re.search(r"<[^>]+>|(?:sk-ant-|xox[baprs]-|gh[pousr]_|ghs_|mdw_|mde_)", text)
     ):
         return ""
     return text

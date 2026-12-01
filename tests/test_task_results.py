@@ -11,7 +11,7 @@ from mobile_dev import agent_response, store, task_results
 
 @pytest.mark.parametrize(
     "value",
-    [None, {}, "", "x" * 901, "hello\x00world", "https://bad.test", "<!channel>", "sk-ant-token"],
+    [None, {}, "", "x" * 901, "hello\x00world", "<!channel>", "sk-ant-token"],
 )
 def test_unsafe_summary_is_rejected(value):
     assert task_results.clean_summary(value) == ""
@@ -32,7 +32,6 @@ def test_agent_response_requires_successful_structured_result():
         {"structured_output": {"summary": "Done", "outcome": "completed"}},
         {"structured_output": dict(value, outcome="unknown")},
         {"structured_output": dict(value, response=" ")},
-        {"structured_output": dict(value, summary="https://bad.test")},
         {"structured_output": dict(value, extra="unrecognized")},
         {"structured_output": dict(value, response=42)},
         {"structured_output": dict(value, summary=["Done"])},
@@ -42,6 +41,31 @@ def test_agent_response_requires_successful_structured_result():
     ):
         with pytest.raises(ValueError):
             agent_response.parse(payload)
+
+
+@pytest.mark.parametrize(
+    "url", ["https://example.com/pull/1", "http://example.com", "www.example.com"]
+)
+def test_result_with_url_in_summary_is_accepted_and_deliverable(url):
+    summary = f"The fix is ready for review at {url}. All 48 tests passed."
+    value = {
+        "response": "The fix is ready with the disclosed caveats.",
+        "summary": summary,
+        "outcome": "completed",
+    }
+    result = agent_response.parse(
+        {"type": "result", "subtype": "success", "is_error": False, "structured_output": value}
+    )
+    assert result.summary == summary
+    assert task_results.clean_summary(summary) == summary
+    presentation = task_results.Result(
+        "succeeded",
+        result.summary,
+        "https://example.com/session",
+        outcome=result.outcome,
+        response=result.response,
+    )
+    assert summary in presentation.text(completion=True, compact=True)
 
 
 def test_empty_cli_trailer_preserves_latest_structured_answer():
