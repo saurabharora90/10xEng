@@ -1,0 +1,4 @@
+# Use with compose.yaml and --no-build; set TENXENG_IMAGE to a released image digest.
+services:
+  service:
+    image: ${TENXENG_IMAGE:?Set TENXENG_IMAGE to the coordinator image from release.json}
