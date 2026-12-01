@@ -10,7 +10,7 @@ import pytest
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from mobile_dev import provider_sdk
+from mobile_dev import provider_sdk, worker
 
 
 @pytest.fixture
@@ -60,3 +60,14 @@ def database_url(monkeypatch):
 @pytest.fixture(autouse=True)
 def coordinator_database(database_url):
     """Use the same storage engine for local tests and production."""
+
+
+@pytest.fixture(autouse=True)
+def worker_intervals(monkeypatch):
+    """Exercise periodic in-process consumers without production-sized idle waits.
+
+    Subprocess lifecycle tests retain production polling intervals.
+    Event barriers and real command supervision still control execution ordering.
+    """
+    monkeypatch.setattr(worker, "POLL_SECONDS", 0.01)
+    monkeypatch.setattr(worker, "RETRY_SECONDS", 0.01)

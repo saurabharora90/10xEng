@@ -39,6 +39,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=2g
           --health-cmd "pg_isready -U postgres -d tenxeng_test"
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
@@ -76,7 +77,7 @@ jobs:
       - name: Run Python suite
         if: matrix.suite == 'unit'
         run: >-
-          uv run pytest -q -x --ignore=tests/test_compose_dispatch.py
+          uv run pytest -q -x --durations=25 --ignore=tests/test_compose_dispatch.py
           --ignore=tests/test_packaged_runtime.py
       - name: Build coordinator image
         if: matrix.suite == 'packaged'

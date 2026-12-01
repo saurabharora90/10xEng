@@ -27,11 +27,15 @@ from mobile_dev import (
     worker_instances,
 )
 
+INSTANCE_TTL = 12
+
 
 def create_fault_app():
     """Lose one acknowledgement after the real finish transaction has committed."""
     app = server.create_app()
-    # Exercise actual job expiry before the longer process lease expires.
+    # Keep real expiry/renewal, but do not wait a production minute in each scenario.
+    # The job lease still expires first; the worker renews its process lease every 3s.
+    worker_instances.TTL = INSTANCE_TTL
     app.state.store.lease_seconds = 8
     dropped = Path(os.environ["LIFECYCLE_DROPPED_FINISH"])
 
@@ -303,6 +307,11 @@ def test_device_queue_service_and_worker_restart(
         assert duplicate["id"] == first["id"] and duplicate["state"] == "succeeded"
         first_probe = tmp_path / "worker" / first["session"] / "source/MOBILE_DEV_PROBE.txt"
         assert first_probe.read_text() == "created\n"
+        if activity is not None:
+            # Shared admission has now blocked, resumed and completed real work.
+            # Run the admission-independent recovery scenarios once, on the dedicated worker.
+            assert effects().count(first["id"]) == effects().count(second["id"]) == 1
+            return
         client.post(
             f"/api/sessions/{first['session']}", json={"state": "closed"}
         ).raise_for_status()
@@ -331,9 +340,6 @@ def test_device_queue_service_and_worker_restart(
         # A new process recovers only after the prior process group has stopped.
         wait_for(lambda: job_state(interrupted) == "cancelled", timeout=75)
         assert child_stopped(child_pid)
-        if activity is not None:
-            # The fixture has no render-process writer during the lease wait.
-            update_signal(activity)
         resumed = submit("after-restart", first["session"])
         wait_for(lambda: job_state(resumed) == "succeeded")
         assert probe.read_text() == "created\nresumed\nresumed\n"
@@ -366,7 +372,7 @@ def test_device_queue_service_and_worker_restart(
             json={"worker": "acceptance"},
             timeout=2,
         )
-        assert fenced.status_code == 200 and fenced.json() == {"ttl": 60}
+        assert fenced.status_code == 200 and fenced.json() == {"ttl": INSTANCE_TTL}
         client.post(f"/api/jobs/{partitioned['id']}/cancel", json={}).raise_for_status()
         wait_for(lambda: child_stopped(partition_pid))
         assert native.poll() is None  # Connectivity recovery does not restart the worker.

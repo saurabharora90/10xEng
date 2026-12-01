@@ -129,7 +129,8 @@ def test_heartbeat_failure_does_not_stop_command(tmp_path, monkeypatch, failure)
             )
             begin_execution(instance, job)
             await asyncio.wait_for(instance.execute(job), 10)
-            assert heartbeats == [{"worker": "test-worker", "lease": "lease"}] * 2
+            assert len(heartbeats) >= 2
+            assert all(body == {"worker": "test-worker", "lease": "lease"} for body in heartbeats)
             assert finished[0]["state"] == "succeeded"
             assert not instance.stop.is_set()
             log = instance.root / job["session"] / f"{job['id']}.log"
